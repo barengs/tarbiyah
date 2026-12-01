@@ -47,7 +47,7 @@ export function generateAttendanceRecapPdf({
     const doc = new jsPDF({
         orientation: 'portrait',
         unit: 'pt',
-        format: 'a4',
+        format: [609.45, 935.43], // F4 (215mm x 330mm)
     });
 
     const pageWidth = doc.internal.pageSize.getWidth();

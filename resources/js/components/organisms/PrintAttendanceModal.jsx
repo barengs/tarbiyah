@@ -160,7 +160,7 @@ export default function PrintAttendanceModal({
                                     <span>Presensi Harian (Hari Aktif)</span>
                                 </div>
                                 <span className="inline-block px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold mt-1">
-                                    Portrait A4 • Detail Jam 1 s.d 6
+                                    Portrait F4 • Detail Jam 1 s.d 6
                                 </span>
                                 <p className="text-[11px] text-slate-500 mt-1">
                                     Hari: <b>{currentDayObj?.day_name || 'Sabtu'}</b> ({currentDayObj?.date || 'Hari Ini'}) lengkap dengan catatan/alasan santri.
@@ -187,7 +187,7 @@ export default function PrintAttendanceModal({
                                     <span>Presensi Sepekan Penuh</span>
                                 </div>
                                 <span className="inline-block px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold mt-1">
-                                    Landscape A4 • Sabtu s.d Kamis
+                                    Landscape F4 • Sabtu s.d Kamis
                                 </span>
                                 <p className="text-[11px] text-slate-500 mt-1">
                                     Rekap seluruh hari belajar sepekan dengan sub-kolom jam 1..6 dan total kehadiran (H, S, I, A).

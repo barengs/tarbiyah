@@ -187,6 +187,8 @@ function drawSignatures(doc, group, pageWidth, startY) {
  * Format 1: PRESENSI HARIAN (PER JAM) - PORTRAIT A4
  * Menampilkan tabel santri dengan kolom jam: 1, 2, 3, 4, 5, 6... dan keterangan
  */
+const F4_FORMAT = [609.45, 935.43]; // 215mm x 330mm (F4 Indonesia)
+
 export function generateDailyAttendancePdf({
     group = {},
     dayData = {},
@@ -195,7 +197,7 @@ export function generateDailyAttendancePdf({
     meta = {},
     isBlank = false,
 }) {
-    const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: F4_FORMAT });
     const pageWidth = doc.internal.pageSize.getWidth();
 
     // Kop Pesantren
@@ -353,7 +355,7 @@ export function generateWeeklyAttendancePdf({
     meta = {},
     isBlank = false,
 }) {
-    const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: F4_FORMAT });
     const pageWidth = doc.internal.pageSize.getWidth();
 
     // Kop Pesantren

@@ -236,7 +236,7 @@ export default function PrintScheduleModal({
                                     <span>Matriks Mingguan (Jadwal Dinding)</span>
                                 </div>
                                 <span className="inline-block px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold mt-1">
-                                    Landscape A4 • Rekomendasi
+                                    Landscape F4 • Rekomendasi
                                 </span>
                                 <p className="text-[11px] text-slate-500 mt-1">
                                     Tabel kisi mingguan (Sabtu–Kamis) mudah ditempel di dinding kelas atau dipegang siswa & guru.
@@ -263,7 +263,7 @@ export default function PrintScheduleModal({
                                     <span>Tabel Detail Rinci (Agenda KBM)</span>
                                 </div>
                                 <span className="inline-block px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold mt-1">
-                                    Portrait A4 • Agenda Harian
+                                    Portrait F4 • Agenda Harian
                                 </span>
                                 <p className="text-[11px] text-slate-500 mt-1">
                                     Daftar vertikal per hari, sesi waktu, nama mapel, guru pengampu, dan ruang kelas.

@@ -194,13 +194,15 @@ function drawSignatures(doc, group, pageWidth, startY) {
  * Format 1: MATRIKS MINGGUAN (JADWAL DINDING KELAS) - LANDSCAPE A4
  * Paling disukai guru dan siswa karena seluruh jadwal satu minggu tampil dalam 1 lembar!
  */
+const F4_FORMAT = [609.45, 935.43]; // 215mm x 330mm (F4 Indonesia)
+
 export function generateScheduleMatrixPdf({
     groups = [],
     schedules = [],
     lessonHours = [],
     meta = {},
 }) {
-    const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: F4_FORMAT });
     const pageWidth = doc.internal.pageSize.getWidth();
     const sortedHours = [...lessonHours].sort((a, b) => (a.order || 0) - (b.order || 0));
 
@@ -315,7 +317,7 @@ export function generateScheduleDetailedTablePdf({
     lessonHours = [],
     meta = {},
 }) {
-    const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: F4_FORMAT });
     const pageWidth = doc.internal.pageSize.getWidth();
 
     groups.forEach((group, groupIndex) => {

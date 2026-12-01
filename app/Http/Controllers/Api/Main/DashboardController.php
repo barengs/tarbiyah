@@ -238,12 +238,18 @@ class DashboardController extends Controller
                 $groupQuery->where('academic_year_id', $selectedYear->id);
             }
             $groups = $groupQuery->get();
-            $totalProgStudents = StudentClass::whereIn('class_group_id', $groups->pluck('id'))->count();
+            $totalProgStudents = StudentClass::whereIn('class_group_id', $groups->pluck('id'))
+                ->where('status', 'aktif')
+                ->count();
 
             $classesData = [];
             if ($isTibyan) {
-                $tk1Count = StudentClass::whereIn('class_group_id', $groups->filter(fn ($g) => stripos($g->name, 'Takhossus 1') !== false)->pluck('id'))->count();
-                $tk2Count = StudentClass::whereIn('class_group_id', $groups->filter(fn ($g) => stripos($g->name, 'Takhossus 2') !== false)->pluck('id'))->count();
+                $tk1Count = StudentClass::whereIn('class_group_id', $groups->filter(fn ($g) => stripos($g->name, 'Takhossus 1') !== false)->pluck('id'))
+                    ->where('status', 'aktif')
+                    ->count();
+                $tk2Count = StudentClass::whereIn('class_group_id', $groups->filter(fn ($g) => stripos($g->name, 'Takhossus 2') !== false)->pluck('id'))
+                    ->where('status', 'aktif')
+                    ->count();
 
                 $classesData[] = ['class_name' => 'Takhossus 1', 'count' => $tk1Count, 'groups' => 2];
                 $classesData[] = ['class_name' => 'Takhossus 2', 'count' => $tk2Count, 'groups' => 2];
@@ -252,9 +258,9 @@ class DashboardController extends Controller
                 $wusthaGroups = $groups->filter(fn ($g) => stripos($g->name, 'Wusth') !== false);
                 $ulyaGroups = $groups->filter(fn ($g) => stripos($g->name, 'Ulya') !== false);
 
-                $classesData[] = ['class_name' => 'Tingkat Ula', 'count' => StudentClass::whereIn('class_group_id', $ulaGroups->pluck('id'))->count(), 'groups' => $ulaGroups->count()];
-                $classesData[] = ['class_name' => 'Tingkat Wustho', 'count' => StudentClass::whereIn('class_group_id', $wusthaGroups->pluck('id'))->count(), 'groups' => $wusthaGroups->count()];
-                $classesData[] = ['class_name' => 'Tingkat Ulya', 'count' => StudentClass::whereIn('class_group_id', $ulyaGroups->pluck('id'))->count(), 'groups' => $ulyaGroups->count()];
+                $classesData[] = ['class_name' => 'Tingkat Ula', 'count' => StudentClass::whereIn('class_group_id', $ulaGroups->pluck('id'))->where('status', 'aktif')->count(), 'groups' => $ulaGroups->count()];
+                $classesData[] = ['class_name' => 'Tingkat Wustho', 'count' => StudentClass::whereIn('class_group_id', $wusthaGroups->pluck('id'))->where('status', 'aktif')->count(), 'groups' => $wusthaGroups->count()];
+                $classesData[] = ['class_name' => 'Tingkat Ulya', 'count' => StudentClass::whereIn('class_group_id', $ulyaGroups->pluck('id'))->where('status', 'aktif')->count(), 'groups' => $ulyaGroups->count()];
             }
 
             $programDistribution[] = [
@@ -285,9 +291,10 @@ class DashboardController extends Controller
             $instGroups = $groupQuery->orderBy('education_class_id', 'asc')->orderBy('name', 'asc')->get();
             $classGroupIds = $instGroups->pluck('id');
 
-            // Hitung jumlah santri per class_group_id dalam 1 query agregasi
+            // Hitung jumlah santri aktif per class_group_id dalam 1 query agregasi
             $countsByGroup = $classGroupIds->isNotEmpty()
                 ? StudentClass::whereIn('class_group_id', $classGroupIds)
+                    ->where('status', 'aktif')
                     ->selectRaw('class_group_id, COUNT(*) as total')
                     ->groupBy('class_group_id')
                     ->pluck('total', 'class_group_id')

@@ -90,6 +90,13 @@ class EducationalInstitution extends Model
         return $this->hasMany(Study::class, 'educational_institution_id');
     }
 
+    public function organizationStructures()
+    {
+        return $this->hasMany(OrganizationStructure::class, 'educational_institution_id')
+            ->orderByDesc('is_active')
+            ->orderByDesc('id');
+    }
+
     public function lessonHours()
     {
         return $this->hasMany(LessonHour::class, 'educational_institution_id');

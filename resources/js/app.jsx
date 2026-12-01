@@ -11,6 +11,7 @@ import Dashboard from './pages/Dashboard';
 import LoginPage from './pages/LoginPage';
 import InstitutionPage from './pages/master/InstitutionPage';
 import InstitutionDetailPage from './pages/master/InstitutionDetailPage';
+import OrganizationStructurePage from './pages/master/OrganizationStructurePage';
 import AcademicYearPage from './pages/master/AcademicYearPage';
 import EducationClassPage from './pages/master/EducationClassPage';
 import ClassroomPage from './pages/master/ClassroomPage';
@@ -114,6 +115,7 @@ const App = () => {
                             <Route path="tahun-akademik" element={<RequireAccess permissionPrefix="tahun-akademik"><AcademicYearPage /></RequireAccess>} />
                             <Route path="kurikulum/jenjang" element={<RequireAccess permissionPrefix="jenjang"><InstitutionPage /></RequireAccess>} />
                             <Route path="kurikulum/jenjang/:id" element={<RequireAccess permissionPrefix="jenjang"><InstitutionDetailPage /></RequireAccess>} />
+                            <Route path="kurikulum/struktur-organisasi" element={<RequireAccess permissionPrefix="jenjang"><OrganizationStructurePage /></RequireAccess>} />
                             <Route path="kurikulum/kelas" element={<RequireAccess permissionPrefix="kelas"><EducationClassPage /></RequireAccess>} />
                             <Route path="kurikulum/ruang-kelas" element={<RequireAccess permissionPrefix="kelas"><ClassroomPage /></RequireAccess>} />
                             <Route path="kurikulum/rombel" element={<RequireAccess permissionPrefix="rombel"><ClassGroupPage /></RequireAccess>} />

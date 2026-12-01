@@ -44,6 +44,7 @@ export const apiSlice = createApi({
     tagTypes: [
         'Dashboard',
         'Institution',
+        'OrganizationStructure',
         'EducationLevel',
         'Teacher',
         'Student',

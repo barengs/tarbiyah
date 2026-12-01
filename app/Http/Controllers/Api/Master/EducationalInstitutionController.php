@@ -139,6 +139,10 @@ class EducationalInstitutionController extends Controller implements HasMiddlewa
                 ->orderBy('name', 'asc'),
             'studies' => fn ($q) => $q->orderBy('name', 'asc'),
             'lessonHours' => fn ($q) => $q->orderBy('order', 'asc'),
+            'organizationStructures' => fn ($q) => $q
+                ->with(['members' => fn ($mq) => $mq->with(['teacher', 'parent'])->orderBy('sort_order')->orderBy('id')])
+                ->orderByDesc('is_active')
+                ->orderByDesc('id'),
         ];
     }
 

@@ -12,6 +12,7 @@ import {
 import FlatTabs from '../../components/atoms/FlatTabs';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import InstitutionFormModal, { PROGRESSION_TYPES } from '../../components/organisms/InstitutionFormModal';
+import OrganizationChartView from '../../components/organisms/OrganizationChartView';
 import {
     ArrowLeft,
     Building2,
@@ -33,6 +34,7 @@ import {
     FileText,
     Plus,
     Tag,
+    Network,
     ShieldCheck,
     ExternalLink,
     Upload,
@@ -278,12 +280,20 @@ export default function InstitutionDetailPage() {
     const classrooms = institution.classrooms || [];
     const studies = institution.studies || [];
     const lessonHours = institution.lesson_hours || [];
+    const organizationStructures = institution.organization_structures || [];
+    const [selectedOrgId, setSelectedOrgId] = useState(null);
+    const activeOrgStructure =
+        organizationStructures.find((s) => Number(s.id) === Number(selectedOrgId)) ||
+        organizationStructures.find((s) => s.is_active) ||
+        organizationStructures[0] ||
+        null;
 
     const headmaster = institution.headmaster || null;
     const headmasterDisplayName = headmaster?.name || institution.headmaster_name || null;
 
     const tabs = [
         { id: 'profil', label: 'Profil, Kepala Sekolah & Pengesahan', icon: ShieldCheck },
+        { id: 'struktur', label: 'Struktur Organisasi', icon: Network, count: activeOrgStructure?.members?.length || 0 },
         { id: 'tingkat', label: 'Tingkat & Kelas', icon: Layers, count: educations.length + classes.length },
         { id: 'rombel', label: 'Rombel Berjalan', icon: GraduationCap, count: classGroups.length },
         { id: 'akademik', label: 'Mapel, Jam & Ruang', icon: BookOpen, count: studies.length + classrooms.length },
@@ -680,6 +690,62 @@ export default function InstitutionDetailPage() {
                                     </div>
                                 </div>
                             </div>
+                        </div>
+                    )}
+
+                    {/* TAB: STRUKTUR ORGANISASI */}
+                    {activeTab === 'struktur' && (
+                        <div className="space-y-4">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div>
+                                    <h3 className="text-sm font-bold text-slate-900">
+                                        Struktur Organisasi {institution.name}
+                                    </h3>
+                                    <p className="text-xs text-slate-500">
+                                        Susunan jabatan dan koordinasi fungsi kegiatan sekolah yang terdaftar pada fitur Struktur Organisasi.
+                                    </p>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    {organizationStructures.length > 1 && (
+                                        <select
+                                            value={activeOrgStructure?.id || ''}
+                                            onChange={(e) => setSelectedOrgId(e.target.value)}
+                                            className="px-2.5 py-1.5 text-xs font-semibold border border-slate-300 rounded bg-white text-slate-800"
+                                        >
+                                            {organizationStructures.map((s) => (
+                                                <option key={s.id} value={s.id}>
+                                                    {s.name} {s.is_active ? '(Aktif)' : '(Arsip)'}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    )}
+                                    <Link
+                                        to="/kurikulum/struktur-organisasi"
+                                        className="px-3 py-1.5 text-xs font-bold bg-[#0b57d0] hover:bg-blue-700 text-white rounded flex items-center gap-1.5"
+                                    >
+                                        <Network className="w-3.5 h-3.5" />
+                                        Kelola Struktur Organisasi
+                                    </Link>
+                                </div>
+                            </div>
+
+                            {organizationStructures.length === 0 ? (
+                                <div className="py-10 text-center border border-dashed border-slate-300 rounded-md bg-slate-50/50 space-y-2">
+                                    <Network className="w-9 h-9 text-slate-300 mx-auto" />
+                                    <p className="text-xs font-semibold text-slate-700">
+                                        Belum ada struktur organisasi untuk jenjang ini.
+                                    </p>
+                                    <Link
+                                        to="/kurikulum/struktur-organisasi"
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#093c30] text-white rounded text-xs font-semibold hover:bg-emerald-900"
+                                    >
+                                        <Plus className="w-3.5 h-3.5" />
+                                        Buat di Struktur Organisasi
+                                    </Link>
+                                </div>
+                            ) : (
+                                <OrganizationChartView structure={activeOrgStructure} />
+                            )}
                         </div>
                     )}
 

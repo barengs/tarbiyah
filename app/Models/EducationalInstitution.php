@@ -16,28 +16,38 @@ class EducationalInstitution extends Model
         'progression_type' => 'string',
     ];
 
-    protected $appends = ['logo_url', 'letterhead_url'];
+    protected $appends = ['logo_url', 'letterhead_url', 'headmaster_signature_url', 'stamp_url'];
+
+    private function resolvePublicAssetUrl(?string $path): ?string
+    {
+        if (empty($path)) {
+            return null;
+        }
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://') || str_starts_with($path, '/')) {
+            return $path;
+        }
+
+        return asset('storage/'.ltrim($path, '/'));
+    }
 
     public function getLogoUrlAttribute(): ?string
     {
-        if (empty($this->logo)) {
-            return null;
-        }
-        if (str_starts_with($this->logo, 'http://') || str_starts_with($this->logo, 'https://') || str_starts_with($this->logo, '/')) {
-            return $this->logo;
-        }
-        return asset('storage/' . ltrim($this->logo, '/'));
+        return $this->resolvePublicAssetUrl($this->logo);
     }
 
     public function getLetterheadUrlAttribute(): ?string
     {
-        if (empty($this->letterhead)) {
-            return null;
-        }
-        if (str_starts_with($this->letterhead, 'http://') || str_starts_with($this->letterhead, 'https://') || str_starts_with($this->letterhead, '/')) {
-            return $this->letterhead;
-        }
-        return asset('storage/' . ltrim($this->letterhead, '/'));
+        return $this->resolvePublicAssetUrl($this->letterhead);
+    }
+
+    public function getHeadmasterSignatureUrlAttribute(): ?string
+    {
+        return $this->resolvePublicAssetUrl($this->headmaster_signature);
+    }
+
+    public function getStampUrlAttribute(): ?string
+    {
+        return $this->resolvePublicAssetUrl($this->stamp);
     }
 
     public function program()
@@ -73,5 +83,15 @@ class EducationalInstitution extends Model
     public function headmaster()
     {
         return $this->belongsTo(Teacher::class, 'headmaster_id');
+    }
+
+    public function studies()
+    {
+        return $this->hasMany(Study::class, 'educational_institution_id');
+    }
+
+    public function lessonHours()
+    {
+        return $this->hasMany(LessonHour::class, 'educational_institution_id');
     }
 }

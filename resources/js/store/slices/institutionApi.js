@@ -12,6 +12,10 @@ export const institutionApi = apiSlice.injectEndpoints({
                       ]
                     : [{ type: 'Institution', id: 'LIST' }],
         }),
+        getInstitution: builder.query({
+            query: (id) => `master/institutions/${id}`,
+            providesTags: (result, error, id) => [{ type: 'Institution', id }],
+        }),
         createInstitution: builder.mutation({
             query: (data) => ({
                 url: 'master/institutions',
@@ -121,6 +125,7 @@ export const institutionApi = apiSlice.injectEndpoints({
 
 export const {
     useGetInstitutionsQuery,
+    useGetInstitutionQuery,
     useCreateInstitutionMutation,
     useUpdateInstitutionMutation,
     useDeleteInstitutionMutation,

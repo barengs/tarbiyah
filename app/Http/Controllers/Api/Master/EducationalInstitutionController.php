@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Education;
 use App\Models\EducationalInstitution;
 use App\Models\EducationType;
+use App\Models\StudentClass;
+use App\Models\Teacher;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
@@ -35,7 +37,14 @@ class EducationalInstitutionController extends Controller implements HasMiddlewa
     public function index()
     {
         try {
-            $query = EducationalInstitution::with(['program', 'educationType', 'educations', 'classrooms', 'classes']);
+            $query = EducationalInstitution::with([
+                'program',
+                'educationType',
+                'headmaster',
+                'educations',
+                'classrooms',
+                'classes',
+            ])->withCount(['educations', 'classes', 'classGroups', 'classrooms', 'studies', 'lessonHours']);
 
             $user = auth('api')->user();
             $userProgramId = $user?->getActiveProgramId();
@@ -66,6 +75,73 @@ class EducationalInstitutionController extends Controller implements HasMiddlewa
         }
     }
 
+    /**
+     * Kelola unggah atau hapus file gambar institusi (logo, kop surat, tanda tangan, stempel).
+     */
+    private function handleImageUpload(
+        Request $request,
+        ?EducationalInstitution $institution,
+        string $field,
+        string $directory,
+        int $maxKb,
+        string $removeFlag,
+        array &$validated
+    ): void {
+        if ($request->hasFile($field)) {
+            $request->validate([
+                $field => "image|mimes:jpeg,png,jpg,webp,svg|max:{$maxKb}",
+            ]);
+            if ($institution && $institution->{$field} && Storage::disk('public')->exists($institution->{$field})) {
+                Storage::disk('public')->delete($institution->{$field});
+            }
+            $validated[$field] = $request->file($field)->store($directory, 'public');
+        } elseif ($institution && $request->boolean($removeFlag)) {
+            if ($institution->{$field} && Storage::disk('public')->exists($institution->{$field})) {
+                Storage::disk('public')->delete($institution->{$field});
+            }
+            $validated[$field] = null;
+        } else {
+            unset($validated[$field]);
+        }
+
+        unset($validated[$removeFlag]);
+    }
+
+    /**
+     * Sinkronkan relasi kepala sekolah saat ini ke headmaster_name bila belum diisi manual.
+     */
+    private function syncHeadmasterFields(Request $request, array &$validated): void
+    {
+        if (array_key_exists('headmaster_id', $validated)) {
+            if (empty($validated['headmaster_id'])) {
+                $validated['headmaster_id'] = null;
+            } elseif (empty($validated['headmaster_name'])) {
+                $teacher = Teacher::find($validated['headmaster_id']);
+                if ($teacher) {
+                    $validated['headmaster_name'] = $teacher->name;
+                }
+            }
+        }
+    }
+
+    private function detailRelations(): array
+    {
+        return [
+            'program',
+            'educationType',
+            'headmaster',
+            'educations' => fn ($q) => $q->orderBy('level', 'asc')->orderBy('name', 'asc'),
+            'classes' => fn ($q) => $q->with('education')->withCount('classGroups')->orderBy('name', 'asc'),
+            'classrooms' => fn ($q) => $q->withCount('classGroups')->orderBy('name', 'asc'),
+            'classGroups' => fn ($q) => $q
+                ->with(['academicYear', 'education', 'educationClass', 'homeroomTeacher', 'classroom'])
+                ->withCount(['studentClasses as active_students_count' => fn ($sq) => $sq->where('status', 'aktif')])
+                ->orderBy('name', 'asc'),
+            'studies' => fn ($q) => $q->orderBy('name', 'asc'),
+            'lessonHours' => fn ($q) => $q->orderBy('order', 'asc'),
+        ];
+    }
+
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -81,28 +157,28 @@ class EducationalInstitutionController extends Controller implements HasMiddlewa
             'website' => 'nullable|string|max:255',
             'status' => 'nullable|in:active,inactive',
             'description' => 'nullable|string',
-            'headmaster_id' => 'nullable|integer',
+            'headmaster_id' => 'nullable|integer|exists:teachers,id',
             'headmaster_name' => 'nullable|string|max:255',
             'logo' => 'nullable',
             'letterhead' => 'nullable',
+            'headmaster_signature' => 'nullable',
+            'stamp' => 'nullable',
         ]);
 
         try {
             DB::beginTransaction();
 
-            if ($request->hasFile('logo')) {
-                $request->validate(['logo' => 'image|mimes:jpeg,png,jpg,webp,svg|max:2048']);
-                $validated['logo'] = $request->file('logo')->store('institutions/logos', 'public');
-            } else {
-                unset($validated['logo']);
+            $user = auth('api')->user();
+            $userProgramId = $user?->getActiveProgramId();
+            if ($userProgramId && empty($validated['program_id'])) {
+                $validated['program_id'] = $userProgramId;
             }
 
-            if ($request->hasFile('letterhead')) {
-                $request->validate(['letterhead' => 'image|mimes:jpeg,png,jpg,webp,svg|max:4096']);
-                $validated['letterhead'] = $request->file('letterhead')->store('institutions/letterheads', 'public');
-            } else {
-                unset($validated['letterhead']);
-            }
+            $this->syncHeadmasterFields($request, $validated);
+            $this->handleImageUpload($request, null, 'logo', 'institutions/logos', 2048, 'remove_logo', $validated);
+            $this->handleImageUpload($request, null, 'letterhead', 'institutions/letterheads', 4096, 'remove_letterhead', $validated);
+            $this->handleImageUpload($request, null, 'headmaster_signature', 'institutions/signatures', 2048, 'remove_headmaster_signature', $validated);
+            $this->handleImageUpload($request, null, 'stamp', 'institutions/stamps', 2048, 'remove_stamp', $validated);
 
             $institution = EducationalInstitution::create($validated);
             DB::commit();
@@ -110,7 +186,7 @@ class EducationalInstitutionController extends Controller implements HasMiddlewa
             return response()->json([
                 'status' => 'success',
                 'message' => 'Institusi pendidikan berhasil ditambahkan',
-                'data' => $institution,
+                'data' => $institution->fresh(['program', 'educationType', 'headmaster', 'educations', 'classrooms', 'classes']),
             ], 201);
         } catch (\Exception $e) {
             DB::rollBack();
@@ -125,7 +201,7 @@ class EducationalInstitutionController extends Controller implements HasMiddlewa
 
     public function show(string $id)
     {
-        $institution = EducationalInstitution::with(['educationType', 'educations', 'classrooms', 'classes'])->find($id);
+        $institution = EducationalInstitution::with($this->detailRelations())->find($id);
 
         if (! $institution) {
             return response()->json([
@@ -133,6 +209,21 @@ class EducationalInstitutionController extends Controller implements HasMiddlewa
                 'message' => 'Institusi pendidikan tidak ditemukan',
             ], 404);
         }
+
+        $user = auth('api')->user();
+        $userProgramId = $user?->getActiveProgramId();
+        if ($userProgramId && (int) $institution->program_id !== (int) $userProgramId) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Anda tidak memiliki akses ke institusi di luar program Anda',
+            ], 403);
+        }
+
+        $activeStudentsCount = StudentClass::where('educational_institution_id', $institution->id)
+            ->where('status', 'aktif')
+            ->count();
+
+        $institution->setAttribute('active_students_count', $activeStudentsCount);
 
         return response()->json([
             'status' => 'success',
@@ -152,6 +243,15 @@ class EducationalInstitutionController extends Controller implements HasMiddlewa
             ], 404);
         }
 
+        $user = auth('api')->user();
+        $userProgramId = $user?->getActiveProgramId();
+        if ($userProgramId && (int) $institution->program_id !== (int) $userProgramId) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Anda tidak memiliki akses untuk mengubah institusi di luar program Anda',
+            ], 403);
+        }
+
         $validated = $request->validate([
             'name' => 'sometimes|required|string|max:255',
             'short_name' => 'nullable|string|max:30',
@@ -165,58 +265,40 @@ class EducationalInstitutionController extends Controller implements HasMiddlewa
             'website' => 'nullable|string|max:255',
             'status' => 'nullable|in:active,inactive',
             'description' => 'nullable|string',
-            'headmaster_id' => 'nullable|integer',
+            'headmaster_id' => 'nullable|integer|exists:teachers,id',
             'headmaster_name' => 'nullable|string|max:255',
             'logo' => 'nullable',
             'letterhead' => 'nullable',
+            'headmaster_signature' => 'nullable',
+            'stamp' => 'nullable',
             'remove_logo' => 'nullable|boolean',
             'remove_letterhead' => 'nullable|boolean',
+            'remove_headmaster_signature' => 'nullable|boolean',
+            'remove_stamp' => 'nullable|boolean',
         ]);
 
         try {
             DB::beginTransaction();
 
-            // Handle upload / hapus logo
-            if ($request->hasFile('logo')) {
-                $request->validate(['logo' => 'image|mimes:jpeg,png,jpg,webp,svg|max:2048']);
-                if ($institution->logo && Storage::disk('public')->exists($institution->logo)) {
-                    Storage::disk('public')->delete($institution->logo);
-                }
-                $validated['logo'] = $request->file('logo')->store('institutions/logos', 'public');
-            } elseif ($request->boolean('remove_logo')) {
-                if ($institution->logo && Storage::disk('public')->exists($institution->logo)) {
-                    Storage::disk('public')->delete($institution->logo);
-                }
-                $validated['logo'] = null;
-            } else {
-                unset($validated['logo']);
-            }
-
-            // Handle upload / hapus letterhead (kop surat)
-            if ($request->hasFile('letterhead')) {
-                $request->validate(['letterhead' => 'image|mimes:jpeg,png,jpg,webp,svg|max:4096']);
-                if ($institution->letterhead && Storage::disk('public')->exists($institution->letterhead)) {
-                    Storage::disk('public')->delete($institution->letterhead);
-                }
-                $validated['letterhead'] = $request->file('letterhead')->store('institutions/letterheads', 'public');
-            } elseif ($request->boolean('remove_letterhead')) {
-                if ($institution->letterhead && Storage::disk('public')->exists($institution->letterhead)) {
-                    Storage::disk('public')->delete($institution->letterhead);
-                }
-                $validated['letterhead'] = null;
-            } else {
-                unset($validated['letterhead']);
-            }
-
-            unset($validated['remove_logo'], $validated['remove_letterhead']);
+            $this->syncHeadmasterFields($request, $validated);
+            $this->handleImageUpload($request, $institution, 'logo', 'institutions/logos', 2048, 'remove_logo', $validated);
+            $this->handleImageUpload($request, $institution, 'letterhead', 'institutions/letterheads', 4096, 'remove_letterhead', $validated);
+            $this->handleImageUpload($request, $institution, 'headmaster_signature', 'institutions/signatures', 2048, 'remove_headmaster_signature', $validated);
+            $this->handleImageUpload($request, $institution, 'stamp', 'institutions/stamps', 2048, 'remove_stamp', $validated);
 
             $institution->update($validated);
             DB::commit();
 
+            $fresh = $institution->fresh($this->detailRelations());
+            $fresh->setAttribute(
+                'active_students_count',
+                StudentClass::where('educational_institution_id', $institution->id)->where('status', 'aktif')->count()
+            );
+
             return response()->json([
                 'status' => 'success',
                 'message' => 'Institusi pendidikan berhasil diperbarui',
-                'data' => $institution->fresh(['educationType', 'educations', 'classrooms']),
+                'data' => $fresh,
             ], 200);
         } catch (\Exception $e) {
             DB::rollBack();
@@ -238,6 +320,15 @@ class EducationalInstitutionController extends Controller implements HasMiddlewa
                 'status' => 'error',
                 'message' => 'Institusi pendidikan tidak ditemukan',
             ], 404);
+        }
+
+        $user = auth('api')->user();
+        $userProgramId = $user?->getActiveProgramId();
+        if ($userProgramId && (int) $institution->program_id !== (int) $userProgramId) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Anda tidak memiliki akses untuk menghapus institusi di luar program Anda',
+            ], 403);
         }
 
         try {

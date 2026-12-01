@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { getUserProgramId, hasPermission } from '../../utils/access';
 import {
     useGetInstitutionsQuery,
-    useCreateInstitutionMutation,
-    useUpdateInstitutionMutation,
     useDeleteInstitutionMutation,
     useImportInstitutionsMutation,
     useGetEducationsQuery,
@@ -16,25 +15,25 @@ import {
 import DataTable from '../../components/ui/DataTable';
 import Modal from '../../components/ui/Modal';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
+import InstitutionFormModal from '../../components/organisms/InstitutionFormModal';
 import {
     Plus,
     Edit2,
     Trash2,
+    Eye,
     Layers,
     Building2,
     Upload,
     Download,
     FileSpreadsheet,
     FileDown,
-    Image as ImageIcon,
-    Phone,
-    Mail,
-    MapPin,
-    Calendar,
-    CheckCircle2,
     Tag,
     RefreshCw,
     X,
+    UserCheck,
+    FileSignature,
+    Stamp,
+    ExternalLink,
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 
@@ -60,6 +59,7 @@ const PROGRESSION_TYPES = {
 };
 
 export default function InstitutionPage() {
+    const navigate = useNavigate();
     const user = useSelector((state) => state.auth?.user);
     const userProgramId = getUserProgramId(user);
     const canCreateInst = hasPermission(user, 'jenjang.create');
@@ -73,8 +73,6 @@ export default function InstitutionPage() {
     const programs = programRes?.data || [];
     const [syncProgramsFromSmpt, { isLoading: isSyncingPrograms }] = useSyncProgramsFromSmptMutation();
 
-    const [createInstitution, { isLoading: isCreating }] = useCreateInstitutionMutation();
-    const [updateInstitution, { isLoading: isUpdating }] = useUpdateInstitutionMutation();
     const [deleteInstitution, { isLoading: isDeleting }] = useDeleteInstitutionMutation();
     const [importInstitutions, { isLoading: isImporting }] = useImportInstitutionsMutation();
 
@@ -86,25 +84,6 @@ export default function InstitutionPage() {
     const [editingItem, setEditingItem] = useState(null);
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [selectedInstForDetail, setSelectedInstForDetail] = useState(null);
-
-    // Form state Institusi
-    const [name, setName] = useState('');
-    const [shortName, setShortName] = useState('');
-    const [programId, setProgramId] = useState('');
-    const [progressionType, setProgressionType] = useState('triwulan');
-    const [regNumber, setRegNumber] = useState('');
-    const [phone, setPhone] = useState('');
-    const [email, setEmail] = useState('');
-    const [address, setAddress] = useState('');
-
-    // Logo & Letterhead state
-    const [logoFile, setLogoFile] = useState(null);
-    const [logoPreview, setLogoPreview] = useState(null);
-    const [removeLogo, setRemoveLogo] = useState(false);
-
-    const [letterheadFile, setLetterheadFile] = useState(null);
-    const [letterheadPreview, setLetterheadPreview] = useState(null);
-    const [removeLetterhead, setRemoveLetterhead] = useState(false);
 
     // Jenjang management modal state
     const [selectedInstForLevels, setSelectedInstForLevels] = useState(null);
@@ -129,130 +108,12 @@ export default function InstitutionPage() {
 
     const openCreateModal = () => {
         setEditingItem(null);
-        setName('');
-        setShortName('');
-        setProgramId(userProgramId ? String(userProgramId) : '');
-        setProgressionType('triwulan');
-        setRegNumber('');
-        setPhone('');
-        setEmail('');
-        setAddress('');
-        setLogoFile(null);
-        setLogoPreview(null);
-        setRemoveLogo(false);
-        setLetterheadFile(null);
-        setLetterheadPreview(null);
-        setRemoveLetterhead(false);
         setModalOpen(true);
     };
 
     const openEditModal = (item) => {
         setEditingItem(item);
-        setName(item.name || '');
-        setShortName(item.short_name || '');
-        setProgramId(item.program_id ? String(item.program_id) : '');
-        setProgressionType(item.progression_type || 'triwulan');
-        setRegNumber(item.registration_number || '');
-        setPhone(item.phone || '');
-        setEmail(item.email || '');
-        setAddress(item.address || '');
-
-        setLogoFile(null);
-        setLogoPreview(item.logo_url || (item.logo ? `/storage/${item.logo}` : null));
-        setRemoveLogo(false);
-
-        setLetterheadFile(null);
-        setLetterheadPreview(item.letterhead_url || (item.letterhead ? `/storage/${item.letterhead}` : null));
-        setRemoveLetterhead(false);
-
         setModalOpen(true);
-    };
-
-    const handleLogoChange = (e) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            if (!file.type.startsWith('image/')) {
-                toast.error('File logo harus berupa gambar (PNG, JPG, SVG, WebP)');
-                return;
-            }
-            if (file.size > 2 * 1024 * 1024) {
-                toast.error('Ukuran logo maksimal 2 MB');
-                return;
-            }
-            setLogoFile(file);
-            setLogoPreview(URL.createObjectURL(file));
-            setRemoveLogo(false);
-        }
-    };
-
-    const handleLetterheadChange = (e) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            if (!file.type.startsWith('image/')) {
-                toast.error('File kop surat harus berupa gambar (PNG, JPG, WebP)');
-                return;
-            }
-            if (file.size > 4 * 1024 * 1024) {
-                toast.error('Ukuran kop surat maksimal 4 MB');
-                return;
-            }
-            setLetterheadFile(file);
-            setLetterheadPreview(URL.createObjectURL(file));
-            setRemoveLetterhead(false);
-        }
-    };
-
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        const formData = new FormData();
-        formData.append('name', name);
-        if (shortName) formData.append('short_name', shortName);
-        if (programId) formData.append('program_id', programId);
-        formData.append('progression_type', progressionType);
-        if (regNumber) formData.append('registration_number', regNumber);
-        if (phone) formData.append('phone', phone);
-        if (email) formData.append('email', email);
-        if (address) formData.append('address', address);
-
-        if (logoFile) {
-            formData.append('logo', logoFile);
-        } else if (removeLogo) {
-            formData.append('remove_logo', '1');
-        }
-
-        if (letterheadFile) {
-            formData.append('letterhead', letterheadFile);
-        } else if (removeLetterhead) {
-            formData.append('remove_letterhead', '1');
-        }
-
-        try {
-            if (editingItem) {
-                await updateInstitution({ id: editingItem.id, body: formData }).unwrap();
-                toast.success('Institusi berhasil diperbarui');
-            } else {
-                await createInstitution(formData).unwrap();
-                toast.success('Institusi berhasil ditambahkan');
-            }
-            setModalOpen(false);
-            if (selectedInstForDetail && selectedInstForDetail.id === editingItem?.id) {
-                setSelectedInstForDetail((prev) => ({
-                    ...prev,
-                    name,
-                    short_name: shortName,
-                    program_id: programId,
-                    progression_type: progressionType,
-                    registration_number: regNumber,
-                    phone,
-                    email,
-                    address,
-                    logo_url: logoPreview,
-                    letterhead_url: letterheadPreview,
-                }));
-            }
-        } catch (err) {
-            toast.error(err.data?.message || 'Gagal menyimpan institusi');
-        }
     };
 
     const handleDelete = async () => {
@@ -375,11 +236,20 @@ export default function InstitutionPage() {
                             </div>
                         )}
                         <div className="min-w-0">
-                            <div className="font-semibold text-slate-900 hover:text-[#0b57d0] transition-colors truncate">
+                            <Link
+                                to={`/kurikulum/jenjang/${row.id}`}
+                                onClick={(e) => e.stopPropagation()}
+                                className="font-semibold text-slate-900 hover:text-[#0b57d0] transition-colors truncate block"
+                            >
                                 {row.name}
-                            </div>
+                            </Link>
                             <div className="text-xs text-slate-400 font-mono mt-0.5">
                                 NPSN/NSM: {row.registration_number || '-'}
+                                {(row.headmaster?.name || row.headmaster_name) && (
+                                    <span className="font-sans text-slate-500 ml-2">
+                                        &bull; Kepsek: {row.headmaster?.name || row.headmaster_name}
+                                    </span>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -434,7 +304,14 @@ export default function InstitutionPage() {
             key: 'actions',
             label: 'Aksi',
             render: (row) => (
-                <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                    <button
+                        onClick={() => navigate(`/kurikulum/jenjang/${row.id}`)}
+                        title="Lihat Detail Lembaga"
+                        className="p-1.5 rounded-md text-slate-400 hover:text-[#0b57d0] hover:bg-blue-50 transition-colors cursor-pointer"
+                    >
+                        <Eye className="w-4 h-4" />
+                    </button>
                     <button
                         onClick={() => openEditModal(row)}
                         title="Edit Lembaga"
@@ -609,15 +486,38 @@ export default function InstitutionPage() {
                                         </p>
                                     </div>
                                 </div>
-                                <button
-                                    onClick={() => setSelectedInstForDetail(null)}
-                                    className="p-1 text-slate-400 hover:text-slate-600 rounded cursor-pointer"
-                                >
-                                    <X className="w-5 h-5" />
-                                </button>
+                                <div className="flex items-center gap-2">
+                                    <Link
+                                        to={`/kurikulum/jenjang/${selectedInstForDetail.id}`}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0b57d0] hover:bg-[#0842a0] text-white text-xs font-semibold transition-colors shadow-2xs"
+                                    >
+                                        Buka Detail Lengkap <ExternalLink className="w-3.5 h-3.5" />
+                                    </Link>
+                                    <button
+                                        onClick={() => setSelectedInstForDetail(null)}
+                                        className="p-1 text-slate-400 hover:text-slate-600 rounded cursor-pointer"
+                                    >
+                                        <X className="w-5 h-5" />
+                                    </button>
+                                </div>
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-slate-100 text-xs">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-3 border-t border-slate-100 text-xs">
+                                <div>
+                                    <span className="text-slate-400 block font-medium">Kepala Sekolah Saat Ini</span>
+                                    <span className="text-slate-800 font-semibold mt-0.5 flex items-center gap-1.5">
+                                        <UserCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                                        {selectedInstForDetail.headmaster?.name || selectedInstForDetail.headmaster_name || '-'}
+                                    </span>
+                                    <div className="flex items-center gap-2 mt-1 text-[10px]">
+                                        <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border ${selectedInstForDetail.headmaster_signature_url ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-50 text-slate-400 border-slate-200'}`}>
+                                            <FileSignature className="w-2.5 h-2.5" /> TTD
+                                        </span>
+                                        <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border ${selectedInstForDetail.stamp_url ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-50 text-slate-400 border-slate-200'}`}>
+                                            <Stamp className="w-2.5 h-2.5" /> Stempel
+                                        </span>
+                                    </div>
+                                </div>
                                 <div>
                                     <span className="text-slate-400 block font-medium">No. Registrasi / NPSN / NSM</span>
                                     <span className="text-slate-800 font-mono font-bold mt-0.5 block">
@@ -676,213 +576,18 @@ export default function InstitutionPage() {
             )}
 
             {/* ═══════════════════ MODAL TAMBAH/EDIT INSTITUSI ═══════════════════ */}
-            <Modal
+            <InstitutionFormModal
                 open={modalOpen}
-                title={editingItem ? 'Edit Institusi Pendidikan' : 'Tambah Institusi Pendidikan Baru'}
+                institution={editingItem}
+                programs={programs}
+                userProgramId={userProgramId}
                 onClose={() => setModalOpen(false)}
-            >
-                <form onSubmit={handleSubmit} className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        <div className="md:col-span-2">
-                            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                                Nama Lembaga Pendidikan *
-                            </label>
-                            <input
-                                type="text"
-                                required
-                                value={name}
-                                onChange={(e) => setName(e.target.value)}
-                                placeholder="Contoh: SMP Islam / Madrasah Diniyah Ula"
-                                className="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                                Singkatan / Kode
-                            </label>
-                            <input
-                                type="text"
-                                value={shortName}
-                                onChange={(e) => setShortName(e.target.value)}
-                                placeholder="Contoh: SMP-IT / MD-ULA"
-                                className="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none font-mono"
-                            />
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                                Program Pesantren (Tamjid)
-                            </label>
-                            {userProgramId ? (
-                                <div className="mt-1 px-3 py-2 border border-slate-200 rounded-md text-sm bg-slate-50 text-slate-700 font-semibold">
-                                    {programs.find((p) => Number(p.id) === userProgramId)?.name || `Program #${userProgramId}`}
-                                </div>
-                            ) : (
-                                <select
-                                    value={programId}
-                                    onChange={(e) => setProgramId(e.target.value)}
-                                    className="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white font-medium"
-                                >
-                                    <option value="">-- Pilih Program Pesantren --</option>
-                                    {programs.map((p) => (
-                                        <option key={p.id} value={p.id}>
-                                            {p.name} ({p.code || 'PRG'})
-                                        </option>
-                                    ))}
-                                </select>
-                            )}
-                        </div>
-
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                                Model Evaluasi &amp; Kenaikan *
-                            </label>
-                            <select
-                                value={progressionType}
-                                onChange={(e) => setProgressionType(e.target.value)}
-                                className="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white font-medium"
-                            >
-                                <option value="triwulan">Triwulanan (Pesantren Salaf / Diniyah)</option>
-                                <option value="semester">Semesteran (Formal - SMP/SMA/MTs)</option>
-                                <option value="leveling">Leveling Dinamis (Tahfidz / Milestone)</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                                No. Registrasi / NPSN / NSM
-                            </label>
-                            <input
-                                type="text"
-                                value={regNumber}
-                                onChange={(e) => setRegNumber(e.target.value)}
-                                placeholder="Nomor resmi lembaga"
-                                className="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none font-mono"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                                Nomor Telepon / WA
-                            </label>
-                            <input
-                                type="text"
-                                value={phone}
-                                onChange={(e) => setPhone(e.target.value)}
-                                placeholder="08xxxxxxxxxx"
-                                className="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                                Alamat Email
-                            </label>
-                            <input
-                                type="email"
-                                value={email}
-                                onChange={(e) => setEmail(e.target.value)}
-                                placeholder="madrasah@pesantren.id"
-                                className="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                            />
-                        </div>
-                    </div>
-
-                    <div>
-                        <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                            Alamat Lembaga
-                        </label>
-                        <textarea
-                            rows={2}
-                            value={address}
-                            onChange={(e) => setAddress(e.target.value)}
-                            placeholder="Alamat lengkap lokasi madrasah/gedung..."
-                            className="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                        />
-                    </div>
-
-                    {/* Logo & Kop Surat Upload */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-slate-100">
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                                Logo Resmi Lembaga
-                            </label>
-                            <input
-                                type="file"
-                                accept="image/*"
-                                onChange={handleLogoChange}
-                                className="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer border border-slate-300 rounded-md p-1"
-                            />
-                            {logoPreview && (
-                                <div className="mt-2 flex items-center gap-2">
-                                    <img src={logoPreview} alt="Logo" className="w-10 h-10 object-contain rounded border p-1" />
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setLogoFile(null);
-                                            setLogoPreview(null);
-                                            setRemoveLogo(true);
-                                        }}
-                                        className="text-xs text-rose-600 hover:underline cursor-pointer"
-                                    >
-                                        Hapus Logo
-                                    </button>
-                                </div>
-                            )}
-                        </div>
-
-                        <div>
-                            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">
-                                Kop Surat PDF (Rapor)
-                            </label>
-                            <input
-                                type="file"
-                                accept="image/*"
-                                onChange={handleLetterheadChange}
-                                className="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer border border-slate-300 rounded-md p-1"
-                            />
-                            {letterheadPreview && (
-                                <div className="mt-2 flex items-center gap-2">
-                                    <img src={letterheadPreview} alt="Kop Surat" className="h-10 object-contain rounded border p-1" />
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setLetterheadFile(null);
-                                            setLetterheadPreview(null);
-                                            setRemoveLetterhead(true);
-                                        }}
-                                        className="text-xs text-rose-600 hover:underline cursor-pointer"
-                                    >
-                                        Hapus Kop Surat
-                                    </button>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-
-                    <div className="pt-3 flex justify-end gap-3 border-t border-slate-100">
-                        <button
-                            type="button"
-                            onClick={() => setModalOpen(false)}
-                            className="px-4 py-2 text-sm font-medium text-slate-600 border border-slate-300 rounded-md hover:bg-slate-50 cursor-pointer"
-                        >
-                            Batal
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={isCreating || isUpdating}
-                            className="px-5 py-2 text-sm font-semibold text-white bg-[#0b57d0] rounded-md hover:bg-[#0842a0] disabled:opacity-50 cursor-pointer shadow-xs"
-                        >
-                            {isCreating || isUpdating ? 'Menyimpan...' : 'Simpan Institusi'}
-                        </button>
-                    </div>
-                </form>
-            </Modal>
+                onSaved={(updatedData) => {
+                    if (updatedData && selectedInstForDetail?.id === updatedData.id) {
+                        setSelectedInstForDetail(updatedData);
+                    }
+                }}
+            />
 
             {/* ═══════════════════ MODAL IMPOR EXCEL INSTITUSI ═══════════════════ */}
             <Modal

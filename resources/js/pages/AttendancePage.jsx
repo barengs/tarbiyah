@@ -10,6 +10,7 @@ import {
     useGetJournalQuery
 } from '../store/slices/journalApi';
 import { useGetClassGroupsQuery } from '../store/slices/classGroupApi';
+import { useGetInstitutionsQuery } from '../store/slices/institutionApi';
 import { useGetStudiesQuery } from '../store/slices/studyApi';
 import Modal from '../components/ui/Modal';
 import PrintAttendanceModal from '../components/organisms/PrintAttendanceModal';
@@ -89,7 +90,11 @@ export default function AttendancePage() {
     const [activeTab, setActiveTab] = useState(() => (canEditPresensi ? 'attendance_form' : 'matrix_sheet')); // 'attendance_form' | 'matrix_sheet'
     const [printModalOpen, setPrintModalOpen] = useState(false);
 
-    // Master Rombel sesuai tahun akademik terpilih
+    // Master Jenjang Pendidikan & Rombel sesuai tahun akademik terpilih
+    const { data: institutionsData } = useGetInstitutionsQuery();
+    const institutions = institutionsData?.data || [];
+    const [selectedInstitutionId, setSelectedInstitutionId] = useState('');
+
     const { data: groupsData } = useGetClassGroupsQuery(
         selectedYearId ? { academic_year_id: selectedYearId } : undefined
     );
@@ -98,14 +103,22 @@ export default function AttendancePage() {
 
     useEffect(() => {
         setSelectedGroupId('');
-    }, [selectedYearId]);
+    }, [selectedYearId, selectedInstitutionId]);
+
+    const filteredGroups = useMemo(() => {
+        if (!selectedInstitutionId) return groups;
+        return groups.filter((g) => {
+            const instId = g.educational_institution_id || g.educational_institution?.id || g.education?.educational_institution_id;
+            return Number(instId) === Number(selectedInstitutionId);
+        });
+    }, [groups, selectedInstitutionId]);
 
     const currentGroup = useMemo(() => {
         if (selectedGroupId) {
-            return groups.find(g => Number(g.id) === Number(selectedGroupId)) || groups[0];
+            return filteredGroups.find(g => Number(g.id) === Number(selectedGroupId)) || filteredGroups[0] || null;
         }
-        return groups[0];
-    }, [groups, selectedGroupId]);
+        return filteredGroups[0] || null;
+    }, [filteredGroups, selectedGroupId]);
 
     // ═══════════════════════════════════════════════════════════
     // MODE PRESENSI: HARIAN vs MINGGUAN (KAMIS) vs RENTANG HARI
@@ -628,8 +641,29 @@ export default function AttendancePage() {
                     </div>
                 </div>
 
-                {/* Filter Global: Rombel, Wali Kelas, Semester */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pt-3 border-t border-slate-100">
+                {/* Filter Global: Jenjang Pendidikan, Rombel, Wali Kelas, Semester */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-slate-100">
+                    <div>
+                        <label className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                            Jenjang Pendidikan
+                        </label>
+                        <select
+                            value={selectedInstitutionId}
+                            onChange={(e) => {
+                                setSelectedInstitutionId(e.target.value);
+                                setSelectedGroupId('');
+                            }}
+                            className="w-full px-3 py-1.5 text-xs font-bold border border-slate-300 rounded bg-white text-slate-900"
+                        >
+                            <option value="">Semua Jenjang Pendidikan</option>
+                            {institutions.map((inst) => (
+                                <option key={inst.id} value={inst.id}>
+                                    {inst.name || inst.institution_name}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
                     <div>
                         <label className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
                             Pilih Kelas & Rombel
@@ -637,13 +671,18 @@ export default function AttendancePage() {
                         <select
                             value={currentGroup?.id || ''}
                             onChange={(e) => setSelectedGroupId(e.target.value)}
-                            className="w-full px-3 py-1.5 text-xs font-bold border border-slate-300 rounded bg-white text-slate-900"
+                            disabled={filteredGroups.length === 0}
+                            className="w-full px-3 py-1.5 text-xs font-bold border border-slate-300 rounded bg-white text-slate-900 disabled:bg-slate-100 disabled:text-slate-400"
                         >
-                            {groups.map((g) => (
-                                <option key={g.id} value={g.id}>
-                                    {g.name} &bull; {g.program?.name || g.educational_institution?.program?.name || '-'} ({g.educational_institution?.short_name || g.educational_institution?.name || g.education?.name || '-'} - {g.education_class?.name || '-'})
-                                </option>
-                            ))}
+                            {filteredGroups.length === 0 ? (
+                                <option value="">-- Tidak ada rombel pada jenjang ini --</option>
+                            ) : (
+                                filteredGroups.map((g) => (
+                                    <option key={g.id} value={g.id}>
+                                        {g.name} &bull; {g.program?.name || g.educational_institution?.program?.name || '-'} ({g.educational_institution?.short_name || g.educational_institution?.name || g.education?.name || '-'} - {g.education_class?.name || '-'})
+                                    </option>
+                                ))
+                            )}
                         </select>
                     </div>
 

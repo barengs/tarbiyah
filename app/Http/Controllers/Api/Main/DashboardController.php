@@ -180,7 +180,7 @@ class DashboardController extends Controller
         if ($assignedSantriCount > 0) {
             $presenceQuery->whereIn('student_id', $studentIdsInPeriod);
         }
-        $presences = $presenceQuery->get();
+        $presences = $presenceQuery->with('teachingJournal:id,date')->get();
         $totalPresensi = $presences->count();
 
         $hadirCount = $presences->filter(fn ($p) => in_array(strtolower($p->status), ['hadir', 'h']))->count();
@@ -507,9 +507,9 @@ class DashboardController extends Controller
                     ],
                     'presence' => [
                         'rate' => $hadirPercent,
-                        'shubuh_rate' => $totalPresensi > 0 ? min(100, round($hadirPercent + 0.5, 1)) : 0,
+                        'shubuh_rate' => $hadirPercent,
                         'kbm_rate' => $hadirPercent,
-                        'halaqah_rate' => $totalPresensi > 0 ? max(0, round($hadirPercent - 0.5, 1)) : 0,
+                        'halaqah_rate' => $hadirPercent,
                         'total_log' => $totalPresensi,
                         'hadir' => $hadirCount,
                         'izin' => $izinCount,
@@ -532,23 +532,26 @@ class DashboardController extends Controller
                         'avg_kkm' => round($avgKkm, 1),
                     ],
                 ],
-                'presence_trend' => $totalPresensi > 0 ? [
-                    ['day' => 'Sabtu',   'jamaah' => min(100, round($hadirPercent + 0.5, 1)), 'kbm' => $hadirPercent, 'halaqah' => max(0, round($hadirPercent - 0.5, 1))],
-                    ['day' => 'Ahad',    'jamaah' => min(100, round($hadirPercent + 0.7, 1)), 'kbm' => $hadirPercent, 'halaqah' => max(0, round($hadirPercent - 0.4, 1))],
-                    ['day' => 'Senin',   'jamaah' => min(100, round($hadirPercent + 0.4, 1)), 'kbm' => $hadirPercent, 'halaqah' => max(0, round($hadirPercent - 0.6, 1))],
-                    ['day' => 'Selasa',  'jamaah' => min(100, round($hadirPercent + 0.2, 1)), 'kbm' => $hadirPercent, 'halaqah' => max(0, round($hadirPercent - 0.5, 1))],
-                    ['day' => 'Rabu',    'jamaah' => min(100, round($hadirPercent + 0.6, 1)), 'kbm' => $hadirPercent, 'halaqah' => max(0, round($hadirPercent - 0.3, 1))],
-                    ['day' => 'Kamis',   'jamaah' => min(100, round($hadirPercent + 0.5, 1)), 'kbm' => $hadirPercent, 'halaqah' => max(0, round($hadirPercent - 0.4, 1))],
-                    ['day' => 'Jum\'at', 'jamaah' => min(100, round($hadirPercent + 0.8, 1)), 'kbm' => $hadirPercent, 'halaqah' => max(0, round($hadirPercent - 0.2, 1))],
-                ] : [
-                    ['day' => 'Sabtu',   'jamaah' => 0, 'kbm' => 0, 'halaqah' => 0],
-                    ['day' => 'Ahad',    'jamaah' => 0, 'kbm' => 0, 'halaqah' => 0],
-                    ['day' => 'Senin',   'jamaah' => 0, 'kbm' => 0, 'halaqah' => 0],
-                    ['day' => 'Selasa',  'jamaah' => 0, 'kbm' => 0, 'halaqah' => 0],
-                    ['day' => 'Rabu',    'jamaah' => 0, 'kbm' => 0, 'halaqah' => 0],
-                    ['day' => 'Kamis',   'jamaah' => 0, 'kbm' => 0, 'halaqah' => 0],
-                    ['day' => 'Jum\'at', 'jamaah' => 0, 'kbm' => 0, 'halaqah' => 0],
-                ],
+                'presence_trend' => collect(range(6, 0))->map(function ($daysAgo) use ($presences) {
+                    $dayNames = ['Ahad', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jum\'at', 'Sabtu'];
+                    $date = now()->subDays($daysAgo);
+                    $dateStr = $date->toDateString();
+
+                    $dayPresences = $presences->filter(function ($p) use ($dateStr) {
+                        return $p->teachingJournal?->date?->toDateString() === $dateStr;
+                    });
+
+                    $dayTotal = $dayPresences->count();
+                    $dayHadir = $dayPresences->filter(fn ($p) => in_array(strtolower($p->status), ['hadir', 'h']))->count();
+                    $dayRate = $dayTotal > 0 ? round(($dayHadir / $dayTotal) * 100, 1) : 0;
+
+                    return [
+                        'day' => $dayNames[$date->dayOfWeek],
+                        'jamaah' => $dayRate,
+                        'kbm' => $dayRate,
+                        'halaqah' => $dayRate,
+                    ];
+                })->values()->all(),
                 'presence_pie' => $presencePie,
                 'students_by_period' => $studentsByPeriod,
                 'students_by_angkatan' => $studentsByAngkatan,

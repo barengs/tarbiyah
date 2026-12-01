@@ -115,6 +115,7 @@ Route::prefix('master')->middleware(['autoprovision', 'auth:api'])->group(functi
     Route::post('institutions/{id}', [EducationalInstitutionController::class, 'update']);
     Route::apiResource('institutions', EducationalInstitutionController::class);
     Route::apiResource('organization-structures', \App\Http\Controllers\Api\Master\OrganizationStructureController::class);
+    Route::apiResource('positions', \App\Http\Controllers\Api\Master\PositionController::class);
 
     // Ruang Kelas Fisik (Gedung, Ruangan Belajar, Lab)
     Route::apiResource('classrooms', ClassroomController::class);

@@ -45,6 +45,7 @@ export const apiSlice = createApi({
         'Dashboard',
         'Institution',
         'OrganizationStructure',
+        'Position',
         'EducationLevel',
         'Teacher',
         'Student',

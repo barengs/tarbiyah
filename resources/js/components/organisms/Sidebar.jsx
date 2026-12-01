@@ -25,6 +25,7 @@ import {
     FileText,
     DoorOpen,
     Network,
+    Briefcase,
     X,
 } from 'lucide-react';
 import { useGetSidebarMenusQuery } from '../../store/slices/securityApi';
@@ -53,6 +54,7 @@ const ICON_MAP = {
     FileText,
     DoorOpen,
     Network,
+    Briefcase,
     X,
 };
 
@@ -83,6 +85,7 @@ const DEFAULT_NAVIGATION_ITEMS = [
             { name: 'Jam Pelajaran', to: '/kurikulum/jam-pelajaran', icon: Clock },
             { name: 'Guru & Pendidik', to: '/guru', icon: GraduationCap },
             { name: 'Struktur Organisasi', to: '/kurikulum/struktur-organisasi', icon: Network },
+            { name: 'Master Jabatan', to: '/kurikulum/jabatan', icon: Briefcase },
         ],
     },
     {

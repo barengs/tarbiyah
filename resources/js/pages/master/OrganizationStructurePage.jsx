@@ -7,6 +7,8 @@ import {
 } from '../../store/slices/organizationStructureApi';
 import { useGetInstitutionsQuery } from '../../store/slices/institutionApi';
 import { useGetTeachersQuery } from '../../store/slices/teacherApi';
+import { useGetPositionsQuery } from '../../store/slices/positionApi';
+import { Link } from 'react-router-dom';
 import OrganizationChartView from '../../components/organisms/OrganizationChartView';
 import Modal from '../../components/ui/Modal';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
@@ -41,6 +43,7 @@ const createEmptyMember = (index = 0) => ({
     temp_key: `m_${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${index}`,
     parent_temp_key: '',
     teacher_id: '',
+    position_id: '',
     person_name: '',
     position: '',
     division: '',
@@ -56,6 +59,9 @@ export default function OrganizationStructurePage() {
 
     const { data: teachersData } = useGetTeachersQuery();
     const teachers = teachersData?.data || [];
+
+    const { data: positionsData } = useGetPositionsQuery({ active_only: 1 });
+    const positions = positionsData?.data || [];
 
     const { data: structuresData, isLoading } = useGetOrganizationStructuresQuery({
         ...(instFilter && { educational_institution_id: instFilter }),
@@ -111,6 +117,7 @@ export default function OrganizationStructurePage() {
             temp_key: idToTempKey.get(Number(m.id)),
             parent_temp_key: m.parent_id ? idToTempKey.get(Number(m.parent_id)) || '' : '',
             teacher_id: m.teacher_id ? String(m.teacher_id) : '',
+            position_id: m.position_id ? String(m.position_id) : '',
             person_name: m.person_name || '',
             position: m.position || '',
             division: m.division || '',
@@ -155,6 +162,16 @@ export default function OrganizationStructurePage() {
                         person_name: teacher ? teacher.name : m.person_name,
                     };
                 }
+                if (field === 'position_id') {
+                    const pos = positions.find((p) => String(p.id) === String(value));
+                    return {
+                        ...m,
+                        position_id: value,
+                        position: pos ? pos.name : (value === '' ? '' : m.position),
+                        division: pos && pos.default_division ? pos.default_division : m.division,
+                        responsibilities: pos && pos.description && !m.responsibilities ? pos.description : m.responsibilities,
+                    };
+                }
                 return { ...m, [field]: value };
             })
         );
@@ -191,6 +208,7 @@ export default function OrganizationStructurePage() {
                 temp_key: m.temp_key,
                 parent_temp_key: m.parent_temp_key || null,
                 teacher_id: m.teacher_id ? Number(m.teacher_id) : null,
+                position_id: m.position_id && m.position_id !== '__manual__' ? Number(m.position_id) : null,
                 person_name: m.person_name.trim(),
                 position: m.position.trim(),
                 division: m.division.trim() || null,
@@ -570,17 +588,42 @@ export default function OrganizationStructurePage() {
                                                 />
                                             </div>
                                             <div>
-                                                <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
-                                                    Jabatan / Posisi *
-                                                </label>
-                                                <input
-                                                    type="text"
-                                                    value={m.position}
-                                                    onChange={(e) => handleMemberChange(m.temp_key, 'position', e.target.value)}
-                                                    placeholder="Misal: Kepala Madrasah"
-                                                    required
-                                                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded"
-                                                />
+                                                <div className="flex items-center justify-between mb-0.5">
+                                                    <label className="block text-[11px] font-semibold text-slate-600">
+                                                        Jabatan / Posisi *
+                                                    </label>
+                                                    <Link
+                                                        to="/kurikulum/jabatan"
+                                                        className="text-[10px] text-blue-600 hover:underline font-semibold"
+                                                        title="Kelola Master Data Jabatan"
+                                                    >
+                                                        + Master Jabatan
+                                                    </Link>
+                                                </div>
+                                                <select
+                                                    value={m.position_id || (m.position ? '__manual__' : '')}
+                                                    onChange={(e) => handleMemberChange(m.temp_key, 'position_id', e.target.value)}
+                                                    className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white"
+                                                    required={!m.position}
+                                                >
+                                                    <option value="">-- Pilih Jabatan --</option>
+                                                    {positions.map((pos) => (
+                                                        <option key={pos.id} value={pos.id}>
+                                                            {pos.name}
+                                                        </option>
+                                                    ))}
+                                                    <option value="__manual__">Lainnya (Input Manual)</option>
+                                                </select>
+                                                {(m.position_id === '__manual__' || (!m.position_id && m.position)) && (
+                                                    <input
+                                                        type="text"
+                                                        value={m.position}
+                                                        onChange={(e) => handleMemberChange(m.temp_key, 'position', e.target.value)}
+                                                        placeholder="Ketik nama jabatan..."
+                                                        required
+                                                        className="w-full mt-1.5 px-2.5 py-1.5 text-xs border border-slate-300 rounded"
+                                                    />
+                                                )}
                                             </div>
                                             <div>
                                                 <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">

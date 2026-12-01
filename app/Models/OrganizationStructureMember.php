@@ -25,6 +25,11 @@ class OrganizationStructureMember extends Model
         return $this->belongsTo(Teacher::class, 'teacher_id');
     }
 
+    public function positionMaster()
+    {
+        return $this->belongsTo(Position::class, 'position_id');
+    }
+
     public function parent()
     {
         return $this->belongsTo(OrganizationStructureMember::class, 'parent_id');

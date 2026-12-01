@@ -30,6 +30,7 @@ class MenuSeeder extends Seeder
         $this->seedChild('kurikulum', 'jam-pelajaran', 'Jam Pelajaran', '/kurikulum/jam-pelajaran', 'Clock', 4, 'jam-pelajaran');
         $this->seedChild('kurikulum', 'guru', 'Guru & Pendidik', '/guru', 'GraduationCap', 5, 'guru');
         $this->seedChild('kurikulum', 'struktur-organisasi', 'Struktur Organisasi', '/kurikulum/struktur-organisasi', 'Network', 6, 'jenjang');
+        $this->seedChild('kurikulum', 'jabatan', 'Master Jabatan', '/kurikulum/jabatan', 'Briefcase', 7, 'jenjang');
 
         // --- Kelas & Rombel ---
         $this->seedChild('kelas-rombel', 'kelas', 'Tingkat Kelas', '/kurikulum/kelas', 'Layers', 1, 'kelas');

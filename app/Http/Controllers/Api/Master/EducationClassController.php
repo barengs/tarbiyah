@@ -33,8 +33,15 @@ class EducationClassController extends Controller implements HasMiddleware
             $userProgramId = $user?->getActiveProgramId();
 
             if ($userProgramId) {
-                $query->whereHas('education', function ($q) use ($userProgramId) {
-                    $q->where('program_id', $userProgramId);
+                $query->where(function ($q) use ($userProgramId) {
+                    $q->whereHas('institution', function ($iq) use ($userProgramId) {
+                        $iq->where('program_id', $userProgramId);
+                    })->orWhereHas('education', function ($eq) use ($userProgramId) {
+                        $eq->where('program_id', $userProgramId)
+                            ->orWhereHas('institution', function ($eiq) use ($userProgramId) {
+                                $eiq->where('program_id', $userProgramId);
+                            });
+                    });
                 });
             }
 

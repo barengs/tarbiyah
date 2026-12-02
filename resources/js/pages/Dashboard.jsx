@@ -56,7 +56,7 @@ export default function Dashboard() {
     const studentsByAngkatan = dashboardData?.data?.students_by_angkatan || [];
     const presencePie = dashboardData?.data?.presence_pie || [];
     const activeSchedules = dashboardData?.data?.active_schedules || [];
-    const recentNotices = dashboardData?.data?.recent_notices || [];
+    const recentLogs = dashboardData?.data?.recent_logs || [];
 
     // Handler reset ke live
     const handleResetLive = () => {
@@ -206,9 +206,9 @@ export default function Dashboard() {
                     <ActiveScheduleWidget schedules={activeSchedules} />
                 </div>
 
-                {/* 5/12 Kolom: Maklumat & Disiplin Biro Pengasuhan */}
+                {/* 5/12 Kolom: Aktivitas Log Terkini */}
                 <div className="lg:col-span-5">
-                    <NoticeDisciplineWidget notices={recentNotices} />
+                    <NoticeDisciplineWidget logs={recentLogs} />
                 </div>
             </div>
 

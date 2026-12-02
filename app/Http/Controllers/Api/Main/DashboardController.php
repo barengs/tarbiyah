@@ -17,6 +17,7 @@ use App\Models\Study;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Spatie\Activitylog\Models\Activity;
 
 class DashboardController extends Controller
 {
@@ -448,36 +449,32 @@ class DashboardController extends Controller
             ];
         });
 
-        // 10. MAKLUMAT & KEDISIPLINAN TERKINI
-        $notices = [
-            [
-                'id' => 1,
-                'type' => 'Izin Berobat Rujukan RS',
-                'tag' => 'Sakit',
-                'tag_type' => 'rose',
-                'title' => 'Izin Berobat & Rujukan Faskes',
-                'desc' => 'Santri mendapatkan surat dispensasi rawat inap/kontrol luar pesantren.',
-                'time' => '15 Menit Lalu',
-            ],
-            [
-                'id' => 2,
-                'type' => 'Kunjungan Wali Sambangan Resmi',
-                'tag' => 'Tercatat',
-                'tag_type' => 'blue',
-                'title' => 'Sambangan Terjadwal Ma\'had',
-                'desc' => 'Wali santri telah melapor di Pos Keamanan Terpadu & ruang temu.',
-                'time' => '42 Menit Lalu',
-            ],
-            [
-                'id' => 3,
-                'type' => 'Apresiasi Santri Berprestasi',
-                'tag' => 'Teladan',
-                'tag_type' => 'emerald',
-                'title' => '+50 Poin Syarafiyah Kehormatan',
-                'desc' => 'Ahmad Syukri (Kubar Ulya 1) • Teladan Disiplin & Mu\'allimin.',
-                'time' => '1 Jam Lalu',
-            ],
-        ];
+        // 10. AKTIVITAS LOG TERKINI (10 DATA TERAKHIR)
+        $isAdminOrSuper = $user && ($user->isSuperAdmin() || $user->hasRole('admin'));
+        $recentLogsQuery = Activity::with('causer:id,name,email')
+            ->when(! $isAdminOrSuper && $user, fn ($q) => $q->where('causer_id', $user->id))
+            ->orderByDesc('id')
+            ->limit(10)
+            ->get();
+
+        $recentLogs = $recentLogsQuery->map(function ($log) {
+            $subjectShort = $log->subject_type
+                ? class_basename($log->subject_type).($log->subject_id ? ' #'.$log->subject_id : '')
+                : null;
+
+            return [
+                'id'           => $log->id,
+                'event'        => $log->event,
+                'log_name'     => $log->log_name,
+                'description'  => $log->description,
+                'causer_name'  => $log->causer?->name ?? 'Sistem / Anonim',
+                'causer_email' => $log->causer?->email,
+                'subject'      => $subjectShort,
+                'ip_address'   => $log->properties['ip_address'] ?? null,
+                'time'         => $log->created_at?->diffForHumans() ?? '-',
+                'created_at'   => $log->created_at?->toIso8601String(),
+            ];
+        })->values()->all();
 
         return response()->json([
             'status' => 'success',
@@ -558,7 +555,7 @@ class DashboardController extends Controller
                 'programs_distribution' => $programDistribution,
                 'institution_distribution' => $institutionDistribution,
                 'active_schedules' => $formattedSchedules,
-                'recent_notices' => $notices,
+                'recent_logs' => $recentLogs,
             ],
         ]);
     }

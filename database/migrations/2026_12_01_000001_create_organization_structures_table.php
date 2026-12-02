@@ -54,13 +54,13 @@ return new class extends Migration
                 Menu::updateOrCreate(
                     ['slug' => 'struktur-organisasi'],
                     [
-                        'parent_id'       => $parent->id,
-                        'name'            => 'Struktur Organisasi',
-                        'icon'            => 'Network',
-                        'path'            => '/kurikulum/struktur-organisasi',
+                        'parent_id' => $parent->id,
+                        'name' => 'Struktur Organisasi',
+                        'icon' => 'Network',
+                        'path' => '/kurikulum/struktur-organisasi',
                         'permission_slug' => 'jenjang',
-                        'sort_order'      => 6,
-                        'is_active'       => true,
+                        'sort_order' => 6,
+                        'is_active' => true,
                     ]
                 );
             }

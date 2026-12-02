@@ -97,6 +97,10 @@ Route::prefix('security')->middleware(['autoprovision', 'auth:api', 'role:supera
     // User Management
     Route::post('users/{id}/reset-password', [UserController::class, 'resetPassword']);
     Route::apiResource('users', UserController::class);
+
+    // Audit Trail / Activity Logs
+    Route::get('activity-logs', [\App\Http\Controllers\Api\ActivityLogController::class, 'index']);
+    Route::get('activity-logs/{id}', [\App\Http\Controllers\Api\ActivityLogController::class, 'show']);
 });
 
 // Master Data Routes (Protected by JWT & AutoProvision)

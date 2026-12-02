@@ -46,6 +46,7 @@ class MenuSeeder extends Seeder
         $this->seedChild('pengaturan', 'user', 'Manajemen Pengguna', '/admin/pengguna', 'UserCog', 2, 'user');
         $this->seedChild('pengaturan', 'menu', 'Manajemen Menu', '/admin/menu', 'LayoutGrid', 3, 'menu');
         $this->seedChild('pengaturan', 'role', 'Role & Hak Akses', '/admin/role', 'ShieldCheck', 4, 'role');
+        $this->seedChild('pengaturan', 'audit-trail', 'Log Aktivitas', '/admin/log-aktivitas', 'History', 5, 'user');
     }
 
     private function seedTop(string $slug, string $name, ?string $path, string $icon, int $order, ?string $perm): void

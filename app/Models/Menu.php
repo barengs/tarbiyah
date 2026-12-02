@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Model;
 
 class Menu extends Model
 {
+    use Auditable;
+
     protected $fillable = [
         'parent_id', 'slug', 'name', 'icon', 'path',
         'permission_slug', 'sort_order', 'is_divider', 'is_active',

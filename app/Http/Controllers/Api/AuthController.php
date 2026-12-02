@@ -50,6 +50,15 @@ class AuthController extends Controller
         }
 
         if (! $user || ! $passwordValid) {
+            activity('auth')
+                ->event('login_failed')
+                ->withProperties([
+                    'ip_address'  => $request->ip(),
+                    'user_agent'  => $request->userAgent(),
+                    'login_input' => $loginInput,
+                ])
+                ->log("Percobaan login gagal untuk '{$loginInput}'");
+
             return response()->json([
                 'status' => 'error',
                 'message' => 'Email atau Password salah.',
@@ -79,6 +88,18 @@ class AuthController extends Controller
             ], 500);
         }
 
+        activity('auth')
+            ->causedBy($user)
+            ->performedOn($user)
+            ->event('login')
+            ->withProperties([
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'email'      => $user->email,
+                'role'       => $user->role,
+            ])
+            ->log("Pengguna {$user->name} berhasil login");
+
         return $this->respondWithToken($token, $user);
     }
 
@@ -95,8 +116,22 @@ class AuthController extends Controller
         ]);
     }
 
-    public function logout()
+    public function logout(Request $request)
     {
+        $user = auth('api')->user();
+        if ($user) {
+            activity('auth')
+                ->causedBy($user)
+                ->performedOn($user)
+                ->event('logout')
+                ->withProperties([
+                    'ip_address' => $request->ip(),
+                    'user_agent' => $request->userAgent(),
+                    'email'      => $user->email,
+                ])
+                ->log("Pengguna {$user->name} melakukan logout");
+        }
+
         auth('api')->logout();
 
         return response()->json([
@@ -215,6 +250,18 @@ class AuthController extends Controller
         }
 
         Log::info("SSO Handover dari smpt: {$user->email} (role: {$user->role}) berhasil masuk ke tarbiyah.");
+
+        activity('auth')
+            ->causedBy($user)
+            ->performedOn($user)
+            ->event('sso_login')
+            ->withProperties([
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'email'      => $user->email,
+                'role'       => $user->role,
+            ])
+            ->log("Pengguna {$user->name} berhasil login via SSO");
 
         return $this->respondWithToken($token, $user->fresh());
     }

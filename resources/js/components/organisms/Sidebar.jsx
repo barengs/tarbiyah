@@ -26,6 +26,7 @@ import {
     DoorOpen,
     Network,
     Briefcase,
+    History,
     X,
 } from 'lucide-react';
 import { useGetSidebarMenusQuery } from '../../store/slices/securityApi';
@@ -55,6 +56,7 @@ const ICON_MAP = {
     DoorOpen,
     Network,
     Briefcase,
+    History,
     X,
 };
 
@@ -128,6 +130,7 @@ const DEFAULT_NAVIGATION_ITEMS = [
             { name: 'Manajemen Pengguna', to: '/admin/pengguna', icon: UserCog },
             { name: 'Role & Hak Akses', to: '/admin/role', icon: ShieldCheck },
             { name: 'Manajemen Menu', to: '/admin/menu', icon: LayoutGrid },
+            { name: 'Log Aktivitas', to: '/admin/log-aktivitas', icon: History },
         ],
     },
 ];

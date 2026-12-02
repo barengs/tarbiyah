@@ -141,6 +141,14 @@ export const securityApi = apiSlice.injectEndpoints({
             }),
             invalidatesTags: ['SecurityUser'],
         }),
+
+        // Audit Trail / Activity Logs
+        getActivityLogs: builder.query({
+            query: (params) => ({
+                url: 'security/activity-logs',
+                params,
+            }),
+        }),
     }),
 });
 
@@ -164,4 +172,5 @@ export const {
     useUpdateUserMutation,
     useDeleteUserMutation,
     useResetUserPasswordMutation,
+    useGetActivityLogsQuery,
 } = securityApi;

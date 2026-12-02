@@ -33,6 +33,7 @@ import ReportCardPage from './pages/ReportCardPage';
 import MenuManagementPage from './pages/security/MenuManagementPage';
 import RoleManagementPage from './pages/security/RoleManagementPage';
 import UserManagementPage from './pages/security/UserManagementPage';
+import ActivityLogPage from './pages/security/ActivityLogPage';
 import GradingPeriodPage from './pages/settings/GradingPeriodPage';
 import { useGetSidebarMenusQuery } from './store/slices/securityApi';
 
@@ -173,6 +174,7 @@ const App = () => {
                             <Route path="admin/menu" element={<RequireAccess permissionPrefix="menu" adminOnly><MenuManagementPage /></RequireAccess>} />
                             <Route path="admin/role" element={<RequireAccess permissionPrefix="role" adminOnly><RoleManagementPage /></RequireAccess>} />
                             <Route path="admin/pengguna" element={<RequireAccess permissionPrefix="user" adminOnly><UserManagementPage /></RequireAccess>} />
+                            <Route path="admin/log-aktivitas" element={<RequireAccess adminOnly><ActivityLogPage /></RequireAccess>} />
                             <Route path="admin/users" element={<RequireAccess permissionPrefix="user" adminOnly><UserManagementPage /></RequireAccess>} />
                             <Route path="admin/user" element={<RequireAccess permissionPrefix="user" adminOnly><UserManagementPage /></RequireAccess>} />
 

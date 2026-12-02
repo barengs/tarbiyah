@@ -166,6 +166,7 @@ export default function InstitutionDetailPage() {
     const [deleteEducation] = useDeleteEducationMutation();
 
     const [activeTab, setActiveTab] = useState('profil');
+    const [selectedOrgId, setSelectedOrgId] = useState(null);
     const [editModalOpen, setEditModalOpen] = useState(false);
     const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
     const [uploadingField, setUploadingField] = useState(null);
@@ -281,7 +282,6 @@ export default function InstitutionDetailPage() {
     const studies = institution.studies || [];
     const lessonHours = institution.lesson_hours || [];
     const organizationStructures = institution.organization_structures || [];
-    const [selectedOrgId, setSelectedOrgId] = useState(null);
     const activeOrgStructure =
         organizationStructures.find((s) => Number(s.id) === Number(selectedOrgId)) ||
         organizationStructures.find((s) => s.is_active) ||

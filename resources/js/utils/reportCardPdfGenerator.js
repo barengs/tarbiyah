@@ -1,5 +1,11 @@
 import jsPDFImport, { jsPDF as jsPDFNamed } from 'jspdf';
 import autoTableImport, { autoTable as autoTableNamed } from 'jspdf-autotable';
+import {
+    preloadInstitutionAssets,
+    drawInstitutionKop,
+    drawSignatureAndStampOverlay,
+    extractInstitutionFromGroup,
+} from './pdfInstitutionAssets';
 
 const jsPDF = jsPDFNamed || jsPDFImport;
 const autoTable = autoTableNamed || autoTableImport;
@@ -65,42 +71,17 @@ export function normalizeStudentToReport(st, studies = [], rankFallback = 1) {
 }
 
 /**
- * Gambar Kop Surat Resmi Pondok Pesantren Miftahul Ulum Panyeppen
- */
-function drawKopPesantren(doc, pageWidth, startY = 24) {
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(12);
-    doc.setTextColor(9, 60, 48); // Emerald #093c30
-    doc.text('PONDOK PESANTREN MIFTAHUL ULUM PANYEPPEN', pageWidth / 2, startY, { align: 'center' });
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10);
-    doc.setTextColor(30, 41, 59);
-    doc.text("BAGIAN PENDIDIKAN DAN PENGAJARAN (TARBIYAH WA TA'LIM)", pageWidth / 2, startY + 14, { align: 'center' });
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(100, 116, 139);
-    doc.text('Jl. Raya Panyeppen, Potoan Daya, Palengaan, Pamekasan, Jawa Timur 69362 | Website: panyeppen.id', pageWidth / 2, startY + 26, { align: 'center' });
-
-    const lineY = startY + 34;
-    doc.setDrawColor(9, 60, 48);
-    doc.setLineWidth(1.8);
-    doc.line(36, lineY, pageWidth - 36, lineY);
-
-    doc.setDrawColor(148, 163, 184);
-    doc.setLineWidth(0.6);
-    doc.line(36, lineY + 3, pageWidth - 36, lineY + 3);
-
-    return lineY + 14;
-}
-
-/**
  * Render 1 halaman Rapor Akhir Triwulan Santri (HANYA NILAI AKHIR) pada objek jsPDF
  */
-function renderSingleStudentReportPage(doc, report, group, meta = {}) {
+function renderSingleStudentReportPage(doc, report, group, meta = {}, assetStore = null) {
     const pageWidth = doc.internal.pageSize.getWidth();
-    let y = drawKopPesantren(doc, pageWidth, 24);
+    let y = drawInstitutionKop(doc, pageWidth, {
+        group,
+        assetStore,
+        startY: 20,
+        maxHeight: 66,
+    });
+    y += 4;
 
     // Judul Dokumen
     doc.setFont('helvetica', 'bold');
@@ -326,10 +307,19 @@ function renderSingleStudentReportPage(doc, report, group, meta = {}) {
     const splitNotes = doc.splitTextToSize(notesText, notesBoxW - 16);
     doc.text(splitNotes, notesBoxX + 8, notesBoxY + 14);
 
-    currentY = Math.max(doc.lastAutoTable?.finalY || 0, notesBoxY + Math.max(notesBoxH, 76)) + 28;
+    currentY = Math.max(doc.lastAutoTable?.finalY || 0, notesBoxY + Math.max(notesBoxH, 76)) + 24;
+    if (currentY + 95 > doc.internal.pageSize.getHeight()) {
+        doc.addPage();
+        currentY = 48;
+    }
 
+    const inst = extractInstitutionFromGroup(group);
+    const assets = assetStore?.getForGroup(group);
     const dateStr = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
     const colW = (pageWidth - 72) / 3;
+    const areaTopY = currentY + 16;
+    const areaHeight = 42;
+    const nameY = areaTopY + areaHeight + 8;
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
@@ -337,28 +327,45 @@ function renderSingleStudentReportPage(doc, report, group, meta = {}) {
 
     doc.text('Mengetahui,', 36 + colW * 0.5, currentY, { align: 'center' });
     doc.text('Orang Tua / Wali Santri', 36 + colW * 0.5, currentY + 12, { align: 'center' });
-    doc.text('( ........................................... )', 36 + colW * 0.5, currentY + 60, { align: 'center' });
+    doc.text('( ........................................... )', 36 + colW * 0.5, nameY, { align: 'center' });
 
     doc.text('Mengesahkan,', 36 + colW * 1.5, currentY, { align: 'center' });
-    doc.text("Mudir Tarbiyah Wa Ta'lim", 36 + colW * 1.5, currentY + 12, { align: 'center' });
     doc.setFont('helvetica', 'bold');
-    const headmaster = group?.educational_institution?.headmaster_name || '( ........................................... )';
-    doc.text(headmaster, 36 + colW * 1.5, currentY + 60, { align: 'center' });
+    doc.text(`Kepala ${inst?.name || 'Madrasah'}`, 36 + colW * 1.5, currentY + 12, { align: 'center' });
+    drawSignatureAndStampOverlay(doc, {
+        centerX: 36 + colW * 1.5,
+        areaTopY,
+        areaHeight,
+        signatureImg: assets?.signature,
+        stampImg: assets?.stamp,
+        personName: inst?.headmaster_name || '',
+        personNip: inst?.headmaster_nip || '',
+        fontSize: 8.5,
+        nipFontSize: 7.5,
+    });
 
     doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(30, 41, 59);
     doc.text(`Pamekasan, ${dateStr}`, 36 + colW * 2.5, currentY, { align: 'center' });
     doc.text('Wali Kelas / Musyrif Rombel', 36 + colW * 2.5, currentY + 12, { align: 'center' });
     doc.setFont('helvetica', 'bold');
-    doc.text(teacherName, 36 + colW * 2.5, currentY + 60, { align: 'center' });
+    doc.text(teacherName, 36 + colW * 2.5, nameY, { align: 'center' });
 }
 
 /**
  * Render 1 halaman Lembar Riwayat Penilaian & Evaluasi Remidi Siswa (Portrait A4)
  * Menampilkan Nilai Asli Sebelum Remidi, Nilai Remidi, dan Nilai Akhir
  */
-function renderSingleStudentHistoryPage(doc, st, studies = [], group, meta = {}) {
+function renderSingleStudentHistoryPage(doc, st, studies = [], group, meta = {}, assetStore = null) {
     const pageWidth = doc.internal.pageSize.getWidth();
-    let y = drawKopPesantren(doc, pageWidth, 24);
+    let y = drawInstitutionKop(doc, pageWidth, {
+        group,
+        assetStore,
+        startY: 20,
+        maxHeight: 66,
+    });
+    y += 4;
 
     // Judul Dokumen
     doc.setFont('helvetica', 'bold');
@@ -530,41 +537,58 @@ function renderSingleStudentHistoryPage(doc, st, studies = [], group, meta = {})
         },
     });
 
-    currentY = (doc.lastAutoTable?.finalY || currentY + 150) + 28;
-    if (currentY > doc.internal.pageSize.getHeight() - 90) {
+    currentY = (doc.lastAutoTable?.finalY || currentY + 150) + 24;
+    if (currentY + 95 > doc.internal.pageSize.getHeight()) {
         doc.addPage();
         currentY = 48;
     }
 
+    const inst = extractInstitutionFromGroup(group);
+    const assets = assetStore?.getForGroup(group);
     const dateStr = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
     const colW = (pageWidth - 72) / 2;
+    const areaTopY = currentY + 16;
+    const areaHeight = 42;
+    const nameY = areaTopY + areaHeight + 8;
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(30, 41, 59);
 
     doc.text('Mengetahui,', 36 + colW * 0.5, currentY, { align: 'center' });
-    doc.text("Mudir Tarbiyah Wa Ta'lim", 36 + colW * 0.5, currentY + 12, { align: 'center' });
     doc.setFont('helvetica', 'bold');
-    const headmaster = group?.educational_institution?.headmaster_name || '( ........................................... )';
-    doc.text(headmaster, 36 + colW * 0.5, currentY + 60, { align: 'center' });
+    doc.text(`Kepala ${inst?.name || 'Madrasah'}`, 36 + colW * 0.5, currentY + 12, { align: 'center' });
+    drawSignatureAndStampOverlay(doc, {
+        centerX: 36 + colW * 0.5,
+        areaTopY,
+        areaHeight,
+        signatureImg: assets?.signature,
+        stampImg: assets?.stamp,
+        personName: inst?.headmaster_name || '',
+        personNip: inst?.headmaster_nip || '',
+        fontSize: 8.5,
+        nipFontSize: 7.5,
+    });
 
     doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(30, 41, 59);
     doc.text(`Pamekasan, ${dateStr}`, 36 + colW * 1.5, currentY, { align: 'center' });
     doc.text('Wali Kelas / Penguji Remidi', 36 + colW * 1.5, currentY + 12, { align: 'center' });
     doc.setFont('helvetica', 'bold');
-    doc.text(teacherName, 36 + colW * 1.5, currentY + 60, { align: 'center' });
+    doc.text(teacherName, 36 + colW * 1.5, nameY, { align: 'center' });
 }
 
 /**
  * Buat objek jsPDF untuk Buku Rapor Santri (1 atau Banyak Santri)
  */
-export function buildReportCardPdfDoc({ reports = [], group = {}, meta = {} }) {
+export async function buildReportCardPdfDoc({ reports = [], group = {}, meta = {} }) {
     if (!reports || reports.length === 0) return null;
+    const assetStore = await preloadInstitutionAssets(group);
     const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
     reports.forEach((rep, idx) => {
         if (idx > 0) doc.addPage();
-        renderSingleStudentReportPage(doc, rep, group, meta);
+        renderSingleStudentReportPage(doc, rep, group, meta, assetStore);
     });
     return doc;
 }
@@ -572,12 +596,13 @@ export function buildReportCardPdfDoc({ reports = [], group = {}, meta = {} }) {
 /**
  * Buat objek jsPDF untuk Lembar Riwayat Nilai & Evaluasi Remidi Siswa (Portrait A4 per Siswa)
  */
-export function buildStudentHistoryPdfDoc({ students = [], studies = [], group = {}, meta = {} }) {
+export async function buildStudentHistoryPdfDoc({ students = [], studies = [], group = {}, meta = {} }) {
     if (!students || students.length === 0) return null;
+    const assetStore = await preloadInstitutionAssets(group);
     const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
     students.forEach((st, idx) => {
         if (idx > 0) doc.addPage();
-        renderSingleStudentHistoryPage(doc, st, studies, group, meta);
+        renderSingleStudentHistoryPage(doc, st, studies, group, meta, assetStore);
     });
     return doc;
 }
@@ -585,10 +610,18 @@ export function buildStudentHistoryPdfDoc({ students = [], studies = [], group =
 /**
  * Buat objek jsPDF untuk Leger Penilaian Akhir Triwulan & Berita Acara Riwayat Remidi (Landscape A4)
  */
-export function buildGradebookPdfDoc({ gradebook, group = {}, meta = {} }) {
+export async function buildGradebookPdfDoc({ gradebook, group = {}, meta = {} }) {
+    const assetStore = await preloadInstitutionAssets(group);
     const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
-    let y = drawKopPesantren(doc, pageWidth, 20);
+    let y = drawInstitutionKop(doc, pageWidth, {
+        group,
+        assetStore,
+        startY: 16,
+        marginX: 24,
+        maxHeight: 60,
+    });
+    y += 4;
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);
@@ -778,7 +811,7 @@ export function buildGradebookPdfDoc({ gradebook, group = {}, meta = {} }) {
 /**
  * 1. Cetak / Preview PDF Buku Rapor 1 Santri
  */
-export function generateStudentReportCardPdf(reportOrOpts, group, meta = {}, options = {}) {
+export async function generateStudentReportCardPdf(reportOrOpts, group, meta = {}, options = {}) {
     let report = reportOrOpts;
     let targetGroup = group;
     let targetMeta = meta;
@@ -794,7 +827,7 @@ export function generateStudentReportCardPdf(reportOrOpts, group, meta = {}, opt
         opts = { ...options, ...reportOrOpts };
     }
 
-    const doc = buildReportCardPdfDoc({ reports: [report], group: targetGroup, meta: targetMeta });
+    const doc = await buildReportCardPdfDoc({ reports: [report], group: targetGroup, meta: targetMeta });
     if (!doc) return null;
 
     if (opts.preview) {
@@ -814,7 +847,7 @@ export function generateStudentReportCardPdf(reportOrOpts, group, meta = {}, opt
 /**
  * 2. Cetak / Preview PDF Buku Rapor Massal 1 Rombel
  */
-export function generateBulkReportCardsPdf(reportsOrOpts = [], group, meta = {}, options = {}) {
+export async function generateBulkReportCardsPdf(reportsOrOpts = [], group, meta = {}, options = {}) {
     let reports = reportsOrOpts;
     let targetGroup = group;
     let targetMeta = meta;
@@ -831,7 +864,7 @@ export function generateBulkReportCardsPdf(reportsOrOpts = [], group, meta = {},
     }
 
     if (!reports || !reports.length) return null;
-    const doc = buildReportCardPdfDoc({ reports, group: targetGroup, meta: targetMeta });
+    const doc = await buildReportCardPdfDoc({ reports, group: targetGroup, meta: targetMeta });
     if (!doc) return null;
 
     if (opts.preview) {
@@ -850,8 +883,8 @@ export function generateBulkReportCardsPdf(reportsOrOpts = [], group, meta = {},
 /**
  * 3. Cetak / Preview PDF Leger Nilai Akhir Triwulan & Riwayat Remidi (Landscape A4)
  */
-export function generateGradebookPdf(gradebook, group, meta = {}, options = {}) {
-    const doc = buildGradebookPdfDoc({ gradebook, group, meta });
+export async function generateGradebookPdf(gradebook, group, meta = {}, options = {}) {
+    const doc = await buildGradebookPdfDoc({ gradebook, group, meta });
     if (!doc) return null;
 
     if (options.preview) {
@@ -870,10 +903,17 @@ export function generateGradebookPdf(gradebook, group, meta = {}, options = {}) 
 /**
  * 4. Cetak PDF Daftar Kelayakan Peserta Ujian (Integrasi Bank Santri)
  */
-export function generateExamEligibilityPdf(eligibilityList = [], group, meta = {}) {
+export async function generateExamEligibilityPdf(eligibilityList = [], group, meta = {}) {
+    const assetStore = await preloadInstitutionAssets(group);
     const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
-    let y = drawKopPesantren(doc, pageWidth, 24);
+    let y = drawInstitutionKop(doc, pageWidth, {
+        group,
+        assetStore,
+        startY: 20,
+        maxHeight: 66,
+    });
+    y += 4;
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11.5);

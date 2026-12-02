@@ -50,7 +50,7 @@ export default function PrintScheduleModal({
     };
 
     // Fungsi membuat instance jsPDF
-    const generateDoc = () => {
+    const generateDoc = async () => {
         if (targetGroups.length === 0) {
             toast.warning('Tidak ada rombel yang dipilih untuk dicetak.');
             return null;
@@ -64,62 +64,56 @@ export default function PrintScheduleModal({
         };
 
         if (layoutFormat === 'matrix') {
-            return generateScheduleMatrixPdf(params);
+            return await generateScheduleMatrixPdf(params);
         } else {
-            return generateScheduleDetailedTablePdf(params);
+            return await generateScheduleDetailedTablePdf(params);
         }
     };
 
     // Handler Unduh File PDF
-    const handleDownload = () => {
+    const handleDownload = async () => {
         setIsGenerating(true);
-        setTimeout(() => {
-            try {
-                const doc = generateDoc();
-                if (!doc) {
-                    setIsGenerating(false);
-                    return;
-                }
-
-                const scopeLabel = printScope === 'current' 
-                    ? (currentGroup?.name || 'Rombel') 
-                    : (printScope === 'filtered' ? `Jenjang_${selectedEducation}` : 'Semua_Rombel');
-
-                const fileName = `Jadwal_KBM_${scopeLabel.replace(/\s+/g, '_')}_${meta.academicYear.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
-                doc.save(fileName);
-                toast.success('File PDF Jadwal berhasil diunduh');
-                onClose();
-            } catch (err) {
-                console.error(err);
-                toast.error('Gagal membuat file PDF jadwal: ' + err.message);
-            } finally {
-                setIsGenerating(false);
+        try {
+            const doc = await generateDoc();
+            if (!doc) {
+                return;
             }
-        }, 150);
+
+            const scopeLabel = printScope === 'current' 
+                ? (currentGroup?.name || 'Rombel') 
+                : (printScope === 'filtered' ? `Jenjang_${selectedEducation}` : 'Semua_Rombel');
+
+            const fileName = `Jadwal_KBM_${scopeLabel.replace(/\s+/g, '_')}_${meta.academicYear.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
+            doc.save(fileName);
+            toast.success('File PDF Jadwal berhasil diunduh');
+            onClose();
+        } catch (err) {
+            console.error(err);
+            toast.error('Gagal membuat file PDF jadwal: ' + err.message);
+        } finally {
+            setIsGenerating(false);
+        }
     };
 
     // Handler Buka Preview PDF di Tab Baru (bukan window.print)
-    const handlePreview = () => {
+    const handlePreview = async () => {
         setIsGenerating(true);
-        setTimeout(() => {
-            try {
-                const doc = generateDoc();
-                if (!doc) {
-                    setIsGenerating(false);
-                    return;
-                }
-
-                const pdfBlobUrl = doc.output('bloburl');
-                window.open(pdfBlobUrl, '_blank');
-                toast.info('Preview PDF telah dibuka di tab baru');
-                onClose();
-            } catch (err) {
-                console.error(err);
-                toast.error('Gagal membuka preview PDF: ' + err.message);
-            } finally {
-                setIsGenerating(false);
+        try {
+            const doc = await generateDoc();
+            if (!doc) {
+                return;
             }
-        }, 150);
+
+            const pdfBlobUrl = doc.output('bloburl');
+            window.open(pdfBlobUrl, '_blank');
+            toast.info('Preview PDF telah dibuka di tab baru');
+            onClose();
+        } catch (err) {
+            console.error(err);
+            toast.error('Gagal membuka preview PDF: ' + err.message);
+        } finally {
+            setIsGenerating(false);
+        }
     };
 
     return (

@@ -1,49 +1,25 @@
 import jsPDFImport, { jsPDF as jsPDFNamed } from 'jspdf';
 import autoTableImport, { autoTable as autoTableNamed } from 'jspdf-autotable';
+import {
+    preloadInstitutionAssets,
+    drawInstitutionKop,
+    drawSignatureAndStampOverlay,
+    extractInstitutionFromGroup,
+} from './pdfInstitutionAssets';
 
 const jsPDF = jsPDFNamed || jsPDFImport;
 const autoTable = autoTableNamed || autoTableImport;
 
 /**
- * Gambar Kop Surat Resmi Pesantren
- */
-function drawKopPesantren(doc, pageWidth, startY = 26) {
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(12);
-    doc.setTextColor(9, 60, 48); // Emerald #093c30
-    doc.text('PONDOK PESANTREN MIFTAHUL ULUM PANYEPPEN', pageWidth / 2, startY, { align: 'center' });
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.5);
-    doc.setTextColor(30, 41, 59);
-    doc.text("BAGIAN PENDIDIKAN DAN PENGAJARAN (TARBIYAH WA TA'LIM)", pageWidth / 2, startY + 14, { align: 'center' });
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text('Jl. Raya Panyeppen, Potoan Daya, Palengaan, Pamekasan, Jawa Timur 69362 | Website: panyeppen.id', pageWidth / 2, startY + 25, { align: 'center' });
-
-    const lineY = startY + 33;
-    doc.setDrawColor(9, 60, 48);
-    doc.setLineWidth(1.6);
-    doc.line(36, lineY, pageWidth - 36, lineY);
-
-    doc.setDrawColor(148, 163, 184);
-    doc.setLineWidth(0.5);
-    doc.line(36, lineY + 3, pageWidth - 36, lineY + 3);
-
-    return lineY + 16;
-}
-
-/**
  * Generate PDF Rekapitulasi Kehadiran Santri per Rombel
  */
-export function generateAttendanceRecapPdf({
+export async function generateAttendanceRecapPdf({
     group = null,
     students = [],
     totalMeetings = 0,
     meta = {},
 }) {
+    const assetStore = await preloadInstitutionAssets(group);
     const doc = new jsPDF({
         orientation: 'portrait',
         unit: 'pt',
@@ -54,7 +30,14 @@ export function generateAttendanceRecapPdf({
     const pageHeight = doc.internal.pageSize.getHeight();
     const marginX = 36;
 
-    let cursorY = drawKopPesantren(doc, pageWidth, 26);
+    let cursorY = drawInstitutionKop(doc, pageWidth, {
+        group,
+        assetStore,
+        startY: 20,
+        marginX,
+        maxHeight: 66,
+    });
+    cursorY += 4;
 
     // Judul Dokumen
     doc.setFont('helvetica', 'bold');
@@ -222,29 +205,63 @@ export function generateAttendanceRecapPdf({
         },
     });
 
-    // Blok Tanda Tangan
-    let finalY = (doc.lastAutoTable?.finalY || boxY + boxHeight + 60) + 24;
-    if (finalY + 75 > pageHeight - 36) {
+    // Blok Tanda Tangan (Kepala Jenjang + TTD & Stempel di kiri, Wali Kelas di kanan)
+    let finalY = (doc.lastAutoTable?.finalY || boxY + boxHeight + 60) + 22;
+    if (finalY + 100 > pageHeight - 36) {
         doc.addPage();
         finalY = 48;
     }
+
+    const inst = extractInstitutionFromGroup(group);
+    const assets = assetStore?.getForGroup(group);
+    const leftCenterX = marginX + 95;
+    const rightCenterX = pageWidth - marginX - 95;
 
     const todayLabel = new Date().toLocaleDateString('id-ID', {
         day: 'numeric',
         month: 'long',
         year: 'numeric',
     });
-    const sigRightX = pageWidth - marginX - 170;
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(51, 65, 85);
-    doc.text(`Pamekasan, ${todayLabel}`, sigRightX, finalY);
-    doc.text('Wali Kelas,', sigRightX, finalY + 13);
+    doc.text(`Pamekasan, ${todayLabel}`, rightCenterX, finalY, { align: 'center' });
+
+    const sigHeaderY = finalY + 13;
+    doc.text('Mengetahui,', leftCenterX, sigHeaderY, { align: 'center' });
+    doc.setFont('helvetica', 'bold');
+    doc.text(`Kepala ${inst?.name || 'Madrasah'}`, leftCenterX, sigHeaderY + 11, { align: 'center' });
+
+    doc.setFont('helvetica', 'normal');
+    doc.text('Wali Kelas / Musyrif Rombel,', rightCenterX, sigHeaderY, { align: 'center' });
+    doc.setFont('helvetica', 'bold');
+    doc.text(group?.name || '-', rightCenterX, sigHeaderY + 11, { align: 'center' });
+
+    const areaTopY = sigHeaderY + 15;
+    const areaHeight = 42;
+
+    drawSignatureAndStampOverlay(doc, {
+        centerX: leftCenterX,
+        areaTopY,
+        areaHeight,
+        signatureImg: assets?.signature,
+        stampImg: assets?.stamp,
+        personName: inst?.headmaster_name || '',
+        personNip: inst?.headmaster_nip || '',
+        fontSize: 8.5,
+        nipFontSize: 7.5,
+    });
 
     doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
     doc.setTextColor(15, 23, 42);
-    doc.text(waliLabel !== '-' ? waliLabel : '( .................................... )', sigRightX, finalY + 56);
+    doc.text(
+        waliLabel !== '-' ? `( ${waliLabel} )` : '( .................................... )',
+        rightCenterX,
+        areaTopY + areaHeight + 8,
+        { align: 'center' }
+    );
 
     return doc;
 }

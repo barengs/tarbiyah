@@ -65,9 +65,10 @@ export default function PrintRecapModal({
 
         setIsGenerating(true);
         let objectUrl = null;
-        const timer = setTimeout(() => {
+        let cancelled = false;
+        const timer = setTimeout(async () => {
             try {
-                const doc = generateAttendanceRecapPdf({
+                const doc = await generateAttendanceRecapPdf({
                     group,
                     students,
                     totalMeetings,
@@ -77,19 +78,25 @@ export default function PrintRecapModal({
                         dateRangeLabel,
                     },
                 });
+                if (cancelled) return;
                 const blob = doc.output('blob');
                 objectUrl = URL.createObjectURL(blob);
                 setPdfDoc(doc);
                 setPdfUrl(objectUrl);
             } catch (err) {
                 console.error(err);
-                toast.error('Gagal membuat pratinjau PDF: ' + (err?.message || 'Terjadi kesalahan'));
+                if (!cancelled) {
+                    toast.error('Gagal membuat pratinjau PDF: ' + (err?.message || 'Terjadi kesalahan'));
+                }
             } finally {
-                setIsGenerating(false);
+                if (!cancelled) {
+                    setIsGenerating(false);
+                }
             }
         }, 80);
 
         return () => {
+            cancelled = true;
             clearTimeout(timer);
             if (objectUrl) {
                 URL.revokeObjectURL(objectUrl);

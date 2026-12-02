@@ -35,11 +35,11 @@ export default function PrintAttendanceModal({
         date: currentDayObj?.date,
     };
 
-    const generateDoc = () => {
+    const generateDoc = async () => {
         const isBlank = fillType === 'blank';
 
         if (attendanceMode === 'daily') {
-            return generateDailyAttendancePdf({
+            return await generateDailyAttendancePdf({
                 group: currentGroup,
                 dayData: currentDayObj,
                 studentRows,
@@ -48,7 +48,7 @@ export default function PrintAttendanceModal({
                 isBlank,
             });
         } else {
-            return generateWeeklyAttendancePdf({
+            return await generateWeeklyAttendancePdf({
                 group: currentGroup,
                 daysList,
                 studentList: studentRows,
@@ -59,55 +59,49 @@ export default function PrintAttendanceModal({
         }
     };
 
-    const handleDownload = () => {
+    const handleDownload = async () => {
         setIsGenerating(true);
-        setTimeout(() => {
-            try {
-                const doc = generateDoc();
-                if (!doc) {
-                    setIsGenerating(false);
-                    return;
-                }
-
-                const dateStr = attendanceMode === 'daily' 
-                    ? (currentDayObj?.date || 'Harian') 
-                    : 'Sepekan';
-                const groupName = currentGroup?.name ? currentGroup.name.replace(/\s+/g, '_') : 'Rombel';
-                const fileName = `Presensi_KBM_${groupName}_${dateStr}_${fillType}.pdf`;
-
-                doc.save(fileName);
-                toast.success('Lembar presensi PDF berhasil diunduh');
-                onClose();
-            } catch (err) {
-                console.error(err);
-                toast.error('Gagal mencetak presensi: ' + err.message);
-            } finally {
-                setIsGenerating(false);
+        try {
+            const doc = await generateDoc();
+            if (!doc) {
+                return;
             }
-        }, 150);
+
+            const dateStr = attendanceMode === 'daily' 
+                ? (currentDayObj?.date || 'Harian') 
+                : 'Sepekan';
+            const groupName = currentGroup?.name ? currentGroup.name.replace(/\s+/g, '_') : 'Rombel';
+            const fileName = `Presensi_KBM_${groupName}_${dateStr}_${fillType}.pdf`;
+
+            doc.save(fileName);
+            toast.success('Lembar presensi PDF berhasil diunduh');
+            onClose();
+        } catch (err) {
+            console.error(err);
+            toast.error('Gagal mencetak presensi: ' + err.message);
+        } finally {
+            setIsGenerating(false);
+        }
     };
 
-    const handlePreview = () => {
+    const handlePreview = async () => {
         setIsGenerating(true);
-        setTimeout(() => {
-            try {
-                const doc = generateDoc();
-                if (!doc) {
-                    setIsGenerating(false);
-                    return;
-                }
-
-                const pdfBlobUrl = doc.output('bloburl');
-                window.open(pdfBlobUrl, '_blank');
-                toast.info('Pratinjau PDF telah dibuka di tab baru');
-                onClose();
-            } catch (err) {
-                console.error(err);
-                toast.error('Gagal membuka preview presensi: ' + err.message);
-            } finally {
-                setIsGenerating(false);
+        try {
+            const doc = await generateDoc();
+            if (!doc) {
+                return;
             }
-        }, 150);
+
+            const pdfBlobUrl = doc.output('bloburl');
+            window.open(pdfBlobUrl, '_blank');
+            toast.info('Pratinjau PDF telah dibuka di tab baru');
+            onClose();
+        } catch (err) {
+            console.error(err);
+            toast.error('Gagal membuka preview presensi: ' + err.message);
+        } finally {
+            setIsGenerating(false);
+        }
     };
 
     return (

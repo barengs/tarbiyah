@@ -94,7 +94,7 @@ export default function PrintReportAndHistoryModal({
         return preparedReports;
     }, [preparedReports, sheetStudents, sheetStudies, studentScope, selectedStudentId]);
 
-    const generateDoc = () => {
+    const generateDoc = async () => {
         if (!currentGroup) {
             toast.warning('Pilih kelas / rombel terlebih dahulu.');
             return null;
@@ -106,7 +106,7 @@ export default function PrintReportAndHistoryModal({
                     toast.warning('Belum ada data nilai santri pada rombel ini.');
                     return null;
                 }
-                return buildGradebookPdfDoc({
+                return await buildGradebookPdfDoc({
                     gradebook: sheetData,
                     group: currentGroup,
                     meta,
@@ -116,7 +116,7 @@ export default function PrintReportAndHistoryModal({
                     toast.warning('Pilih santri yang akan dicetak riwayat nilainya.');
                     return null;
                 }
-                return buildStudentHistoryPdfDoc({
+                return await buildStudentHistoryPdfDoc({
                     students: targetStudentsForHistory,
                     studies: sheetStudies,
                     group: currentGroup,
@@ -128,7 +128,7 @@ export default function PrintReportAndHistoryModal({
                 toast.warning('Belum ada data rapor santri untuk dicetak.');
                 return null;
             }
-            return buildReportCardPdfDoc({
+            return await buildReportCardPdfDoc({
                 reports: targetReportsForRapor,
                 group: currentGroup,
                 meta,
@@ -161,47 +161,41 @@ export default function PrintReportAndHistoryModal({
     };
 
     // Handler Buka Preview PDF di Tab Baru (seperti pada Cetak Jadwal)
-    const handleOpenNewTabPreview = () => {
+    const handleOpenNewTabPreview = async () => {
         setIsGenerating(true);
-        setTimeout(() => {
-            try {
-                const doc = generateDoc();
-                if (!doc) {
-                    setIsGenerating(false);
-                    return;
-                }
-                const pdfBlobUrl = doc.output('bloburl');
-                window.open(pdfBlobUrl, '_blank');
-                toast.info('Preview PDF telah dibuka di tab baru');
-            } catch (err) {
-                console.error(err);
-                toast.error('Gagal membuka preview PDF: ' + err.message);
-            } finally {
-                setIsGenerating(false);
+        try {
+            const doc = await generateDoc();
+            if (!doc) {
+                return;
             }
-        }, 100);
+            const pdfBlobUrl = doc.output('bloburl');
+            window.open(pdfBlobUrl, '_blank');
+            toast.info('Preview PDF telah dibuka di tab baru');
+        } catch (err) {
+            console.error(err);
+            toast.error('Gagal membuka preview PDF: ' + err.message);
+        } finally {
+            setIsGenerating(false);
+        }
     };
 
     // Handler Unduh File PDF
-    const handleDownload = () => {
+    const handleDownload = async () => {
         setIsGenerating(true);
-        setTimeout(() => {
-            try {
-                const doc = generateDoc();
-                if (!doc) {
-                    setIsGenerating(false);
-                    return;
-                }
-                doc.save(getOutputFileName());
-                toast.success('Dokumen PDF berhasil diunduh');
-                onClose();
-            } catch (err) {
-                console.error(err);
-                toast.error('Gagal mengunduh PDF: ' + err.message);
-            } finally {
-                setIsGenerating(false);
+        try {
+            const doc = await generateDoc();
+            if (!doc) {
+                return;
             }
-        }, 100);
+            doc.save(getOutputFileName());
+            toast.success('Dokumen PDF berhasil diunduh');
+            onClose();
+        } catch (err) {
+            console.error(err);
+            toast.error('Gagal mengunduh PDF: ' + err.message);
+        } finally {
+            setIsGenerating(false);
+        }
     };
 
     const pageCountInfo = useMemo(() => {

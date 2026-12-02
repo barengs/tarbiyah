@@ -1,5 +1,11 @@
 import jsPDFImport, { jsPDF as jsPDFNamed } from 'jspdf';
 import autoTableImport, { autoTable as autoTableNamed } from 'jspdf-autotable';
+import {
+    preloadInstitutionAssets,
+    drawInstitutionKop,
+    drawSignatureAndStampOverlay,
+    extractInstitutionFromGroup,
+} from './pdfInstitutionAssets';
 
 const jsPDF = jsPDFNamed || jsPDFImport;
 const autoTable = autoTableNamed || autoTableImport;
@@ -15,38 +21,6 @@ export const DAYS_PESANTREN = [
     { id: 3, name: 'Rabu', short: 'RAB' },
     { id: 4, name: 'Kamis', short: 'KMI' },
 ];
-
-/**
- * Gambar Kop Surat Resmi Pesantren Miftahul Ulum Panyeppen
- */
-function drawKopPesantren(doc, pageWidth, startY = 24) {
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(12);
-    doc.setTextColor(9, 60, 48); // Emerald #093c30
-    doc.text('PONDOK PESANTREN MIFTAHUL ULUM PANYEPPEN', pageWidth / 2, startY, { align: 'center' });
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10);
-    doc.setTextColor(30, 41, 59); // Slate-800
-    doc.text('BAGIAN PENDIDIKAN DAN PENGAJARAN (TARBIYAH WA TA\'LIM)', pageWidth / 2, startY + 14, { align: 'center' });
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(100, 116, 139); // Slate-500
-    doc.text('Jl. Raya Panyeppen, Potoan Daya, Palengaan, Pamekasan, Jawa Timur 69362 | Website: panyeppen.id', pageWidth / 2, startY + 26, { align: 'center' });
-
-    // Garis Kop Ganda (Double Line)
-    const lineY = startY + 34;
-    doc.setDrawColor(9, 60, 48);
-    doc.setLineWidth(1.8);
-    doc.line(36, lineY, pageWidth - 36, lineY);
-
-    doc.setDrawColor(148, 163, 184); // Slate-400
-    doc.setLineWidth(0.6);
-    doc.line(36, lineY + 3, pageWidth - 36, lineY + 3);
-
-    return lineY + 12;
-}
 
 /**
  * Header Identitas Dokumen & Pengelompokan:
@@ -110,16 +84,21 @@ function drawAttendanceHeaderInfo(doc, group, meta, startY, pageWidth) {
 }
 
 /**
- * Tanda Tangan Pengesahan (Wali Kelas & Mudir Tarbiyah)
+ * Tanda Tangan Pengesahan (Wali Kelas & Kepala Jenjang Pendidikan)
  */
-function drawSignatures(doc, group, pageWidth, startY) {
+function drawSignatures(doc, group, pageWidth, startY, assetStore) {
     const pageHeight = doc.internal.pageSize.getHeight();
-    let y = Math.max(startY + 15, pageHeight - 85);
+    let y = Math.max(startY + 14, pageHeight - 105);
 
-    if (y + 65 > pageHeight) {
+    if (y + 90 > pageHeight) {
         doc.addPage();
         y = 50;
     }
+
+    const inst = extractInstitutionFromGroup(group);
+    const assets = assetStore?.getForGroup(group);
+    const leftCenterX = 125;
+    const rightCenterX = pageWidth - 155;
 
     const todayStr = new Intl.DateTimeFormat('id-ID', {
         day: 'numeric',
@@ -129,48 +108,53 @@ function drawSignatures(doc, group, pageWidth, startY) {
 
     const dateText = `Pamekasan, ${todayStr}`;
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
+    doc.setFontSize(8.5);
     doc.setTextColor(71, 85, 105);
 
     // Tanggal di sisi kanan
-    doc.text(dateText, pageWidth - 170, y, { align: 'center' });
+    doc.text(dateText, rightCenterX, y, { align: 'center' });
 
-    const sigY = y + 14;
+    const sigY = y + 13;
 
-    // Kiri: Mengetahui Mudir / Kepala Bagian
+    // Kiri: Mengetahui Kepala Jenjang Pendidikan (dengan TTD & Stempel lembaga)
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(51, 65, 85);
-    doc.text('Mengetahui,', 110, sigY, { align: 'center' });
+    doc.text('Mengetahui,', leftCenterX, sigY, { align: 'center' });
     doc.setFont('helvetica', 'bold');
-    doc.text('Kepala Bagian Pendidikan & KBM', 110, sigY + 11, { align: 'center' });
+    doc.text(`Kepala ${inst?.name || 'Madrasah'}`, leftCenterX, sigY + 11, { align: 'center' });
 
     // Kanan: Wali Kelas
     doc.setFont('helvetica', 'normal');
-    doc.text('Wali Kelas / Musyrif Rombel,', pageWidth - 170, sigY, { align: 'center' });
+    doc.text('Wali Kelas / Musyrif Rombel,', rightCenterX, sigY, { align: 'center' });
     doc.setFont('helvetica', 'bold');
-    doc.text(group?.name || 'Rombel', pageWidth - 170, sigY + 11, { align: 'center' });
+    doc.text(group?.name || 'Rombel', rightCenterX, sigY + 11, { align: 'center' });
 
-    const lineSignY = sigY + 45;
+    const areaTopY = sigY + 15;
+    const areaHeight = 42;
 
-    // Nama Kiri
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(15, 23, 42);
-    doc.text('( Ust. Dr. Muhammad Ridwan, M.A. )', 110, lineSignY, { align: 'center' });
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text('NIP: 19820412.200801.1.003', 110, lineSignY + 9, { align: 'center' });
+    drawSignatureAndStampOverlay(doc, {
+        centerX: leftCenterX,
+        areaTopY,
+        areaHeight,
+        signatureImg: assets?.signature,
+        stampImg: assets?.stamp,
+        personName: inst?.headmaster_name || '',
+        personNip: inst?.headmaster_nip || '',
+        fontSize: 8.5,
+        nipFontSize: 7.5,
+    });
 
     // Nama Kanan (Wali Kelas Rombel)
+    const lineSignY = areaTopY + areaHeight + 8;
     const homeroomName = group?.homeroom_teacher?.name || group?.homeroomTeacher?.name || 'Ust. Pembina Rombel';
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
+    doc.setFontSize(8.5);
     doc.setTextColor(15, 23, 42);
-    doc.text(`( ${homeroomName} )`, pageWidth - 170, lineSignY, { align: 'center' });
+    doc.text(`( ${homeroomName} )`, rightCenterX, lineSignY, { align: 'center' });
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(100, 116, 139);
-    doc.text('Wali Kelas Pesantren Mandiri', pageWidth - 170, lineSignY + 9, { align: 'center' });
+    doc.text('Wali Kelas / Musyrif', rightCenterX, lineSignY + 10, { align: 'center' });
 
     // Footer Watermark
     doc.setFontSize(7);
@@ -189,7 +173,7 @@ function drawSignatures(doc, group, pageWidth, startY) {
  */
 const F4_FORMAT = [609.45, 935.43]; // 215mm x 330mm (F4 Indonesia)
 
-export function generateDailyAttendancePdf({
+export async function generateDailyAttendancePdf({
     group = {},
     dayData = {},
     studentRows = [],
@@ -197,11 +181,17 @@ export function generateDailyAttendancePdf({
     meta = {},
     isBlank = false,
 }) {
+    const assetStore = await preloadInstitutionAssets(group);
     const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: F4_FORMAT });
     const pageWidth = doc.internal.pageSize.getWidth();
 
-    // Kop Pesantren
-    const afterKopY = drawKopPesantren(doc, pageWidth, 22);
+    // Kop Jenjang Pendidikan / Pesantren
+    const afterKopY = drawInstitutionKop(doc, pageWidth, {
+        group,
+        assetStore,
+        startY: 20,
+        maxHeight: 66,
+    });
 
     // Metadata tanggal
     const dayName = dayData.day_name || 'Hari Belajar';
@@ -338,7 +328,7 @@ export function generateDailyAttendancePdf({
     const finalTableY = doc.lastAutoTable?.finalY || legendY + 200;
 
     // Tanda Tangan Pengesahan
-    drawSignatures(doc, group, pageWidth, finalTableY);
+    drawSignatures(doc, group, pageWidth, finalTableY, assetStore);
 
     return doc;
 }
@@ -347,7 +337,7 @@ export function generateDailyAttendancePdf({
  * Format 2: PRESENSI SEPEKAN PENUH (REKAP PEKAN SABTU - KAMIS) - LANDSCAPE A4
  * Menampilkan data siswa, hari, dan sub-kolom jam 1, 2, 3... untuk setiap hari
  */
-export function generateWeeklyAttendancePdf({
+export async function generateWeeklyAttendancePdf({
     group = {},
     daysList = [],
     studentList = [],
@@ -355,11 +345,17 @@ export function generateWeeklyAttendancePdf({
     meta = {},
     isBlank = false,
 }) {
+    const assetStore = await preloadInstitutionAssets(group);
     const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: F4_FORMAT });
     const pageWidth = doc.internal.pageSize.getWidth();
 
-    // Kop Pesantren
-    const afterKopY = drawKopPesantren(doc, pageWidth, 20);
+    // Kop Jenjang Pendidikan / Pesantren
+    const afterKopY = drawInstitutionKop(doc, pageWidth, {
+        group,
+        assetStore,
+        startY: 18,
+        maxHeight: 62,
+    });
 
     // Metadata tanggal
     meta.dateLabel = `Pekan Pembelajaran (Sabtu s.d. Kamis)`;
@@ -518,7 +514,7 @@ export function generateWeeklyAttendancePdf({
     const finalTableY = doc.lastAutoTable?.finalY || tableStartY + 200;
 
     // Tanda Tangan Pengesahan
-    drawSignatures(doc, group, pageWidth, finalTableY);
+    drawSignatures(doc, group, pageWidth, finalTableY, assetStore);
 
     return doc;
 }

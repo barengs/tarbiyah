@@ -11,9 +11,11 @@ use App\Models\StudentClass;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class StudentController extends Controller implements HasMiddleware
 {
@@ -659,6 +661,8 @@ class StudentController extends Controller implements HasMiddleware
                         'born_at' => $bornAt,
                         'last_education' => $item['last_education'] ?? null,
                         'hostel_id' => $item['hostel_id'] ?? null,
+                        'hostel_name' => $item['hostel_name'] ?? null,
+                        'room_name' => $item['room_name'] ?? null,
                         'program_id' => $item['program_id'] ?? null,
                         'photo' => $item['photo'] ?? null,
                         'status' => 'Aktif',
@@ -927,6 +931,10 @@ class StudentController extends Controller implements HasMiddleware
             ], 403);
         }
 
+        if ($student->is_mukim && ($student->nis || $student->santri_id)) {
+            $this->refreshHostelFromSmpt($student);
+        }
+
         return response()->json([
             'status' => 'success',
             'message' => 'Detail siswa berhasil diambil',
@@ -1019,6 +1027,74 @@ class StudentController extends Controller implements HasMiddleware
                 'status' => 'error',
                 'message' => 'Gagal menghapus data siswa',
             ], 500);
+        }
+    }
+
+    /**
+     * Sinkronisasi ringan data asrama & kamar santri langsung dari backend Tamjid
+     * (dengan cache 2 menit) agar detail santri selalu menampilkan info asrama terkini.
+     */
+    private function refreshHostelFromSmpt(Student $student): void
+    {
+        $cacheIdentifier = $student->nis ?: ('id-' . $student->santri_id);
+        $cacheKey = "smpt:student_hostel:{$cacheIdentifier}";
+
+        try {
+            $hostelData = Cache::remember($cacheKey, now()->addMinutes(2), function () use ($student) {
+                $smptCoreUrl = rtrim((string) config('services.smpt.core_url', 'http://localhost:8000'), '/');
+                $internalKey = config('services.smpt.internal_key', 'smpt-tarbiyah-internal-secret-2026');
+
+                $response = Http::timeout(2)->withHeaders([
+                    'X-Internal-Key' => $internalKey,
+                    'Accept' => 'application/json',
+                ])->get("{$smptCoreUrl}/api/internal/students/hostel-info", array_filter([
+                    'nis' => $student->nis,
+                    'santri_id' => $student->santri_id,
+                ]));
+
+                if (! $response->successful()) {
+                    return null;
+                }
+
+                return $response->json('data');
+            });
+
+            if (! is_array($hostelData)) {
+                return;
+            }
+
+            $hostelId = isset($hostelData['hostel_id']) ? (int) $hostelData['hostel_id'] : null;
+            $hostelName = $hostelData['hostel_name'] ?? null;
+            $roomName = $hostelData['room_name'] ?? null;
+
+            $hasNamedColumns = Schema::hasColumns('students', ['hostel_name', 'room_name']);
+            if ($hasNamedColumns) {
+                $dirty = false;
+                if ((int) ($student->hostel_id ?? 0) !== (int) ($hostelId ?? 0)) {
+                    $student->hostel_id = $hostelId;
+                    $dirty = true;
+                }
+                if ($student->hostel_name !== $hostelName) {
+                    $student->hostel_name = $hostelName;
+                    $dirty = true;
+                }
+                if ($student->room_name !== $roomName) {
+                    $student->room_name = $roomName;
+                    $dirty = true;
+                }
+                if ($dirty) {
+                    $student->saveQuietly();
+                }
+            } else {
+                if ((int) ($student->hostel_id ?? 0) !== (int) ($hostelId ?? 0)) {
+                    $student->hostel_id = $hostelId;
+                    $student->saveQuietly();
+                }
+                $student->setAttribute('hostel_name', $hostelName);
+                $student->setAttribute('room_name', $roomName);
+            }
+        } catch (\Throwable $e) {
+            Log::warning("Gagal refresh info asrama santri {$student->nis} dari Tamjid: " . $e->getMessage());
         }
     }
 }

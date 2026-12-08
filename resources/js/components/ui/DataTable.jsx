@@ -59,9 +59,8 @@ export default function DataTable({
     const tableColumns = useMemo(() => {
         const mapped = columns.map((col) => {
             const accessor = col.accessorKey || col.key;
-            return {
+            const baseCol = {
                 id: col.id || accessor,
-                accessorKey: accessor,
                 header: col.header || col.label,
                 enableSorting: col.enableSorting !== false && col.sortable !== false,
                 cell: (info) => {
@@ -76,6 +75,14 @@ export default function DataTable({
                     return val !== undefined && val !== null ? String(val) : '-';
                 },
             };
+
+            if (typeof col.accessorFn === 'function') {
+                baseCol.accessorFn = col.accessorFn;
+            } else {
+                baseCol.accessorKey = accessor;
+            }
+
+            return baseCol;
         });
 
         if (!showNumber) {
@@ -111,6 +118,12 @@ export default function DataTable({
             globalFilter,
             sorting,
             pagination,
+        },
+        globalFilterFn: (row, columnId, filterValue) => {
+            const query = String(filterValue ?? '').trim().toLowerCase();
+            if (!query) return true;
+            const val = row.getValue(columnId);
+            return String(val ?? '').toLowerCase().includes(query);
         },
         onGlobalFilterChange: setGlobalFilter,
         onSortingChange: setSorting,

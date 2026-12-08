@@ -226,6 +226,7 @@ export default function StudentPage() {
         {
             key: 'nis',
             label: 'Identitas Siswa',
+            accessorFn: (row) => [row.name, row.nis, row.nisn, row.nik, row.gender === 'L' ? 'putra' : 'putri'].filter(Boolean).join(' '),
             render: (row) => (
                 <div className="flex items-start gap-2.5">
                     <input
@@ -254,6 +255,7 @@ export default function StudentPage() {
         {
             key: 'mukim_type',
             label: 'Tipe Kesiswaan',
+            accessorFn: (row) => (row.is_mukim ? 'Santri Mukim' : 'Siswa Reguler Luar'),
             render: (row) => (
                 row.is_mukim ? (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -271,6 +273,7 @@ export default function StudentPage() {
         {
             key: 'period',
             label: 'Angkatan',
+            accessorFn: (row) => row.period || '',
             render: (row) => (
                 row.period ? (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold bg-violet-50 text-violet-700 border border-violet-200">
@@ -285,6 +288,7 @@ export default function StudentPage() {
         {
             key: 'program_education',
             label: 'Program / Pendidikan',
+            accessorFn: (row) => [row.program?.name, row.program?.code, row.active_class?.class_group?.education?.name].filter(Boolean).join(' '),
             render: (row) => (
                 <div className="text-xs space-y-0.5">
                     <p className="font-medium text-slate-800">
@@ -303,6 +307,7 @@ export default function StudentPage() {
         {
             key: 'class_rombel',
             label: 'Kelas / Rombel',
+            accessorFn: (row) => [row.active_class?.class_group?.name, row.active_class?.class_group?.academic_year?.year].filter(Boolean).join(' '),
             render: (row) => (
                 row.active_class?.class_group ? (
                     <div>
@@ -319,6 +324,7 @@ export default function StudentPage() {
         {
             key: 'parent',
             label: 'Wali / Orang Tua',
+            accessorFn: (row) => [row.parent_name, row.parent_phone].filter(Boolean).join(' '),
             render: (row) => (
                 <div className="text-xs space-y-0.5">
                     <p className="text-slate-700 font-medium">{row.parent_name || '-'}</p>
@@ -329,6 +335,7 @@ export default function StudentPage() {
         {
             key: 'status',
             label: 'Status',
+            accessorFn: (row) => row.status || 'aktif',
             render: (row) => {
                 let badgeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
                 if (row.status === 'lulus') badgeClass = 'bg-blue-50 text-blue-700 border-blue-200';
@@ -544,6 +551,7 @@ export default function StudentPage() {
                     columns={columns}
                     data={students}
                     isLoading={isLoading}
+                    searchPlaceholder="Cari nama siswa, NIS, rombel, program, atau wali..."
                     emptyMessage="Belum ada data siswa ditemukan"
                     onRowClick={(row) => navigate("/siswa/" + row.id)}
                 />

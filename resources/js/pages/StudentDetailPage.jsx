@@ -30,6 +30,22 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 
+function formatHostelRoom(student, emptyLabel) {
+    if (student?.hostel_name && student?.room_name) {
+        return `${student.hostel_name} — ${student.room_name}`;
+    }
+    if (student?.hostel_name) {
+        return student.hostel_name;
+    }
+    if (student?.room_name) {
+        return student.room_name;
+    }
+    if (student?.hostel_id) {
+        return `Asrama #${student.hostel_id}`;
+    }
+    return emptyLabel;
+}
+
 export default function StudentDetailPage() {
     const { id } = useParams();
     const navigate = useNavigate();
@@ -332,7 +348,7 @@ export default function StudentDetailPage() {
                         <div className="text-xs space-y-1.5 text-slate-600 bg-slate-50 p-2.5 rounded border border-slate-100">
                             <p><span className="text-slate-400">ID Santri Tamjid:</span> <strong className="text-slate-800">{student.santri_id || '-'}</strong></p>
                             <p><span className="text-slate-400">Program:</span> <span className="font-semibold text-slate-800">{student.program?.name || 'Program Reguler'}</span></p>
-                            <p><span className="text-slate-400">Kamar Asrama:</span> <span className="font-semibold text-slate-800">{student.hostel_id ? `Asrama #${student.hostel_id}` : 'Non-Asrama'}</span></p>
+                            <p><span className="text-slate-400">Kamar Asrama:</span> <span className="font-semibold text-slate-800">{formatHostelRoom(student, 'Non-Asrama')}</span></p>
                         </div>
                     </div>
                 </div>
@@ -528,7 +544,7 @@ export default function StudentDetailPage() {
                                         <div>
                                             <dt className="text-slate-400 font-medium">Alokasi Kamar / Asrama</dt>
                                             <dd className="text-slate-800 font-semibold mt-0.5">
-                                                {student.hostel_id ? `Gedung Asrama #${student.hostel_id}` : 'Belum Ditentukan'}
+                                                {formatHostelRoom(student, 'Belum Ditentukan')}
                                             </dd>
                                         </div>
                                         <div>

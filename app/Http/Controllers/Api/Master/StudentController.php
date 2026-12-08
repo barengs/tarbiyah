@@ -590,6 +590,7 @@ class StudentController extends Controller implements HasMiddleware
             $created = 0;
             $updated = 0;
             $anomalyCount = 0;
+            $hasHostelColumns = Schema::hasColumns('students', ['hostel_name', 'room_name']);
 
             foreach ($students as $item) {
                 if (empty($item['nis'])) {
@@ -636,37 +637,42 @@ class StudentController extends Controller implements HasMiddleware
                 $firstName = ! empty($item['first_name']) ? trim($item['first_name']) : ($parts[0] ?? $nis);
                 $lastName = ! empty($item['last_name']) ? trim($item['last_name']) : ($parts[1] ?? null);
 
+                $studentPayload = [
+                    'santri_id' => $item['santri_id'] ?? null,
+                    'parent_id' => $item['parent_id'] ?? null, // NIK Wali Santri
+                    'period' => $item['period'] ?? null, // Angkatan (Hijriah)
+                    'nik' => $nik,
+                    'kk' => $kk,
+                    'first_name' => $firstName,
+                    'last_name' => $lastName,
+                    'name' => trim("{$firstName} {$lastName}"),
+                    'gender' => $gender, // 100% Banin
+                    'is_mukim' => true,
+                    'village_id' => $item['village_id'] ?? null,
+                    'village' => $item['village'] ?? null,
+                    'district' => $item['district'] ?? null,
+                    'postal_code' => $item['postal_code'] ?? null,
+                    'phone' => $phone,
+                    'parent_name' => $item['parent_name'] ?? null,
+                    'parent_phone' => $parentPhone ?? $phone,
+                    'address' => $item['address'] ?? null,
+                    'born_in' => $item['born_in'] ?? null,
+                    'born_at' => $bornAt,
+                    'last_education' => $item['last_education'] ?? null,
+                    'hostel_id' => $item['hostel_id'] ?? null,
+                    'program_id' => $item['program_id'] ?? null,
+                    'photo' => $item['photo'] ?? null,
+                    'status' => 'Aktif',
+                ];
+
+                if ($hasHostelColumns) {
+                    $studentPayload['hostel_name'] = $item['hostel_name'] ?? null;
+                    $studentPayload['room_name'] = $item['room_name'] ?? null;
+                }
+
                 Student::updateOrCreate(
                     ['nis' => $nis],
-                    [
-                        'santri_id' => $item['santri_id'] ?? null,
-                        'parent_id' => $item['parent_id'] ?? null, // NIK Wali Santri
-                        'period' => $item['period'] ?? null, // Angkatan (Hijriah)
-                        'nik' => $nik,
-                        'kk' => $kk,
-                        'first_name' => $firstName,
-                        'last_name' => $lastName,
-                        'name' => trim("{$firstName} {$lastName}"),
-                        'gender' => $gender, // 100% Banin
-                        'is_mukim' => true,
-                        'village_id' => $item['village_id'] ?? null,
-                        'village' => $item['village'] ?? null,
-                        'district' => $item['district'] ?? null,
-                        'postal_code' => $item['postal_code'] ?? null,
-                        'phone' => $phone,
-                        'parent_name' => $item['parent_name'] ?? null,
-                        'parent_phone' => $parentPhone ?? $phone,
-                        'address' => $item['address'] ?? null,
-                        'born_in' => $item['born_in'] ?? null,
-                        'born_at' => $bornAt,
-                        'last_education' => $item['last_education'] ?? null,
-                        'hostel_id' => $item['hostel_id'] ?? null,
-                        'hostel_name' => $item['hostel_name'] ?? null,
-                        'room_name' => $item['room_name'] ?? null,
-                        'program_id' => $item['program_id'] ?? null,
-                        'photo' => $item['photo'] ?? null,
-                        'status' => 'Aktif',
-                    ]
+                    $studentPayload
                 );
 
                 $existing ? $updated++ : $created++;
@@ -1040,24 +1046,33 @@ class StudentController extends Controller implements HasMiddleware
         $cacheKey = "smpt:student_hostel:{$cacheIdentifier}";
 
         try {
-            $hostelData = Cache::remember($cacheKey, now()->addMinutes(2), function () use ($student) {
+            $hostelData = Cache::get($cacheKey);
+
+            if (! is_array($hostelData)) {
+                $configuredApiUrl = rtrim((string) config('services.smpt.api_url', ''), '/');
                 $smptCoreUrl = rtrim((string) config('services.smpt.core_url', 'http://localhost:8000'), '/');
+                $apiBaseUrl = $configuredApiUrl !== '' ? $configuredApiUrl : "{$smptCoreUrl}/api";
+                $endpoint = "{$apiBaseUrl}/internal/students/hostel-info";
                 $internalKey = config('services.smpt.internal_key', 'smpt-tarbiyah-internal-secret-2026');
 
-                $response = Http::timeout(2)->withHeaders([
+                $response = Http::timeout(4)->withHeaders([
                     'X-Internal-Key' => $internalKey,
                     'Accept' => 'application/json',
-                ])->get("{$smptCoreUrl}/api/internal/students/hostel-info", array_filter([
+                ])->get($endpoint, array_filter([
                     'nis' => $student->nis,
                     'santri_id' => $student->santri_id,
                 ]));
 
                 if (! $response->successful()) {
-                    return null;
+                    Log::warning("Gagal mengambil info asrama santri {$student->nis} dari {$endpoint}: HTTP {$response->status()}");
+                    return;
                 }
 
-                return $response->json('data');
-            });
+                $hostelData = $response->json('data');
+                if (is_array($hostelData) && (! empty($hostelData['hostel_name']) || ! empty($hostelData['room_name']))) {
+                    Cache::put($cacheKey, $hostelData, now()->addMinutes(2));
+                }
+            }
 
             if (! is_array($hostelData)) {
                 return;

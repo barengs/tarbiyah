@@ -9,6 +9,7 @@ use App\Models\Student;
 use App\Models\StudentClass;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class InternalStudentController extends Controller
 {
@@ -42,30 +43,36 @@ class InternalStudentController extends Controller
 
         try {
             [$studentStatus, $classStatus] = $this->mapStatuses($validated['status'] ?? 'Aktif');
+            $hasHostelColumns = Schema::hasColumns('students', ['hostel_name', 'room_name']);
+
+            $payload = [
+                'santri_id' => $validated['santri_id'],
+                'parent_id' => $validated['parent_id'] ?? null,
+                'period' => $validated['period'] ?? null,
+                'program_id' => $validated['program_id'] ?? null,
+                'hostel_id' => $validated['hostel_id'] ?? null,
+                'nik' => $validated['nik'] ?? null,
+                'nisn' => $validated['nisn'] ?? null,
+                'name' => $validated['name'],
+                'gender' => $validated['gender'],
+                'is_mukim' => true, // Santri dari Tamjid selalu santri mukim
+                'parent_name' => $validated['parent_name'] ?? null,
+                'parent_phone' => $validated['parent_phone'] ?? null,
+                'address' => $validated['address'] ?? null,
+                'born_in' => $validated['born_in'] ?? null,
+                'born_at' => $validated['born_at'] ?? null,
+                'photo' => $validated['photo'] ?? null,
+                'status' => $studentStatus,
+            ];
+
+            if ($hasHostelColumns) {
+                $payload['hostel_name'] = $validated['hostel_name'] ?? null;
+                $payload['room_name'] = $validated['room_name'] ?? null;
+            }
 
             $student = Student::updateOrCreate(
                 ['nis' => $validated['nis']],
-                [
-                    'santri_id' => $validated['santri_id'],
-                    'parent_id' => $validated['parent_id'] ?? null,
-                    'period' => $validated['period'] ?? null,
-                    'program_id' => $validated['program_id'] ?? null,
-                    'hostel_id' => $validated['hostel_id'] ?? null,
-                    'hostel_name' => $validated['hostel_name'] ?? null,
-                    'room_name' => $validated['room_name'] ?? null,
-                    'nik' => $validated['nik'] ?? null,
-                    'nisn' => $validated['nisn'] ?? null,
-                    'name' => $validated['name'],
-                    'gender' => $validated['gender'],
-                    'is_mukim' => true, // Santri dari Tamjid selalu santri mukim
-                    'parent_name' => $validated['parent_name'] ?? null,
-                    'parent_phone' => $validated['parent_phone'] ?? null,
-                    'address' => $validated['address'] ?? null,
-                    'born_in' => $validated['born_in'] ?? null,
-                    'born_at' => $validated['born_at'] ?? null,
-                    'photo' => $validated['photo'] ?? null,
-                    'status' => $studentStatus,
-                ]
+                $payload
             );
 
             // Jika santri non-aktif (lulus, keluar, mutasi), nonaktifkan keanggotaan kelas aktifnya
@@ -126,34 +133,40 @@ class InternalStudentController extends Controller
 
         $created = 0;
         $updated = 0;
+        $hasHostelColumns = Schema::hasColumns('students', ['hostel_name', 'room_name']);
 
         foreach ($validated['students'] as $data) {
             [$studentStatus, $classStatus] = $this->mapStatuses($data['status'] ?? 'Aktif');
 
             $existing = Student::where('nis', $data['nis'])->first();
+            $payload = [
+                'santri_id' => $data['santri_id'],
+                'parent_id' => $data['parent_id'] ?? null,
+                'period' => $data['period'] ?? null,
+                'program_id' => $data['program_id'] ?? null,
+                'hostel_id' => $data['hostel_id'] ?? null,
+                'nik' => $data['nik'] ?? null,
+                'nisn' => $data['nisn'] ?? null,
+                'name' => $data['name'],
+                'gender' => $data['gender'],
+                'is_mukim' => true,
+                'parent_name' => $data['parent_name'] ?? null,
+                'parent_phone' => $data['parent_phone'] ?? null,
+                'address' => $data['address'] ?? null,
+                'born_in' => $data['born_in'] ?? null,
+                'born_at' => $data['born_at'] ?? null,
+                'photo' => $data['photo'] ?? null,
+                'status' => $studentStatus,
+            ];
+
+            if ($hasHostelColumns) {
+                $payload['hostel_name'] = $data['hostel_name'] ?? null;
+                $payload['room_name'] = $data['room_name'] ?? null;
+            }
+
             $student = Student::updateOrCreate(
                 ['nis' => $data['nis']],
-                [
-                    'santri_id' => $data['santri_id'],
-                    'parent_id' => $data['parent_id'] ?? null,
-                    'period' => $data['period'] ?? null,
-                    'program_id' => $data['program_id'] ?? null,
-                    'hostel_id' => $data['hostel_id'] ?? null,
-                    'hostel_name' => $data['hostel_name'] ?? null,
-                    'room_name' => $data['room_name'] ?? null,
-                    'nik' => $data['nik'] ?? null,
-                    'nisn' => $data['nisn'] ?? null,
-                    'name' => $data['name'],
-                    'gender' => $data['gender'],
-                    'is_mukim' => true,
-                    'parent_name' => $data['parent_name'] ?? null,
-                    'parent_phone' => $data['parent_phone'] ?? null,
-                    'address' => $data['address'] ?? null,
-                    'born_in' => $data['born_in'] ?? null,
-                    'born_at' => $data['born_at'] ?? null,
-                    'photo' => $data['photo'] ?? null,
-                    'status' => $studentStatus,
-                ]
+                $payload
             );
 
             if ($classStatus !== 'aktif') {

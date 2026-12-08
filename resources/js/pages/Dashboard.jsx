@@ -17,6 +17,7 @@ import StudentPeriodPieChartCard from '../components/organisms/StudentPeriodPieC
 import InstitutionClassPieChartCard from '../components/organisms/InstitutionClassPieChartCard';
 import EducationDistributionCard from '../components/organisms/EducationDistributionCard';
 import ActiveScheduleWidget from '../components/organisms/ActiveScheduleWidget';
+import ActiveLeavesWidget from '../components/organisms/ActiveLeavesWidget';
 import NoticeDisciplineWidget from '../components/organisms/NoticeDisciplineWidget';
 
 /**
@@ -56,6 +57,7 @@ export default function Dashboard() {
     const studentsByAngkatan = dashboardData?.data?.students_by_angkatan || [];
     const presencePie = dashboardData?.data?.presence_pie || [];
     const activeSchedules = dashboardData?.data?.active_schedules || [];
+    const activeLeaves = dashboardData?.data?.active_leaves || [];
     const recentLogs = dashboardData?.data?.recent_logs || [];
 
     // Handler reset ke live
@@ -199,7 +201,10 @@ export default function Dashboard() {
                 </div>
             </div>
 
-            {/* 4. WIDGETS ROW (GRID 2 KOLOM): JADWAL KBM REAL-TIME & MAKLUMAT DISIPLIN */}
+            {/* 4. SANTRI SEDANG IZIN (DISINKRONKAN DARI PERIZINAN KAMTIB / SMPT) */}
+            <ActiveLeavesWidget leaves={activeLeaves} />
+
+            {/* 5. WIDGETS ROW (GRID 2 KOLOM): JADWAL KBM REAL-TIME & MAKLUMAT DISIPLIN */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
                 {/* 7/12 Kolom: Jadwal KBM Sedang Berjalan */}
                 <div className="lg:col-span-7">

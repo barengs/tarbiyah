@@ -36,6 +36,7 @@ export default function MainLayout() {
         },
         {
             skip: !user,
+            pollingInterval: 60000,
         }
     );
 

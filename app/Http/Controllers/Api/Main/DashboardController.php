@@ -17,10 +17,45 @@ use App\Models\Study;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Spatie\Activitylog\Models\Activity;
 
 class DashboardController extends Controller
 {
+    /**
+     * Tarik daftar santri yang sedang izin (disetujui/aktif) dari backend SMPT via X-Internal-Key.
+     */
+    private function fetchActiveLeavesFromSmpt(): array
+    {
+        return Cache::remember('smpt_active_leaves', 60, function () {
+            $apiUrl = rtrim((string) config('services.smpt.api_url'), '/');
+            $internalKey = config('services.smpt.internal_key', 'smpt-tarbiyah-internal-secret-2026');
+
+            if (empty($apiUrl)) {
+                return [];
+            }
+
+            try {
+                $response = Http::timeout(4)
+                    ->withHeaders([
+                        'X-Internal-Key' => $internalKey,
+                        'Accept' => 'application/json',
+                    ])
+                    ->get("{$apiUrl}/internal/leaves/active");
+
+                if ($response->successful()) {
+                    $data = $response->json('data');
+                    return is_array($data) ? $data : [];
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Gagal mengambil data perizinan santri dari SMPT: '.$e->getMessage());
+            }
+
+            return [];
+        });
+    }
     /**
      * Mengambil seluruh statistik dan data widget dashboard secara real-time dari database.
      * Menerima query parameter filter scope akademik:
@@ -476,6 +511,73 @@ class DashboardController extends Controller
             ];
         })->values()->all();
 
+        $rawLeaves = $this->fetchActiveLeavesFromSmpt();
+        $activeLeaves = [];
+        $recentNotices = [];
+
+        if (! empty($rawLeaves)) {
+            $nises = collect($rawLeaves)->pluck('nis')->filter()->unique()->values();
+            $studentsByNis = $nises->isNotEmpty()
+                ? Student::with(['classGroups.educationalInstitution'])
+                    ->whereIn('nis', $nises)
+                    ->get()
+                    ->keyBy('nis')
+                : collect();
+
+            foreach ($rawLeaves as $item) {
+                $nis = $item['nis'] ?? null;
+                $student = $nis ? $studentsByNis->get($nis) : null;
+                $latestGroup = null;
+                if ($student && $student->classGroups->isNotEmpty()) {
+                    $activeGroup = $student->classGroups->first(fn ($cg) => strtolower((string) ($cg->pivot?->status ?? '')) === 'aktif');
+                    $latestGroup = $activeGroup ?? $student->classGroups->sortByDesc(fn ($cg) => $cg->pivot?->joined_at ?? $cg->id)->first();
+                }
+
+                $classGroupName = $latestGroup?->name;
+                $institutionName = $latestGroup?->educationalInstitution?->name;
+
+                $enriched = array_merge($item, [
+                    'class_group_name' => $classGroupName,
+                    'institution_name' => $institutionName,
+                ]);
+                $activeLeaves[] = $enriched;
+            }
+
+            $recentNotices = collect($activeLeaves)->take(15)->map(function ($item) {
+                $rombelLabel = $item['class_group_name']
+                    ? ($item['institution_name'] ? "{$item['class_group_name']} ({$item['institution_name']})" : $item['class_group_name'])
+                    : 'Tarbiyah';
+                $timeSource = $item['approved_at'] ?? $item['start_date'] ?? null;
+                $timeLabel = '-';
+                if ($timeSource) {
+                    try {
+                        $timeLabel = Carbon::parse($timeSource)->diffForHumans();
+                    } catch (\Throwable) {
+                        $timeLabel = (string) $timeSource;
+                    }
+                }
+
+                $reason = trim((string) ($item['reason'] ?? ''));
+                $desc = sprintf(
+                    '%s (%s s/d %s) • %s%s',
+                    $item['leave_type'] ?? 'Izin',
+                    $item['start_date'] ?? '-',
+                    $item['end_date'] ?? '-',
+                    $rombelLabel,
+                    $reason !== '' ? " • {$reason}" : ''
+                );
+
+                return [
+                    'id' => 'leave-'.($item['id'] ?? uniqid()),
+                    'type' => 'Santri Izin: '.($item['student_name'] ?? '-'),
+                    'desc' => $desc,
+                    'time' => $timeLabel,
+                    'category' => 'leave',
+                    'is_overdue' => (bool) ($item['is_overdue'] ?? false),
+                ];
+            })->values()->all();
+        }
+
         return response()->json([
             'status' => 'success',
             'data' => [
@@ -556,6 +658,8 @@ class DashboardController extends Controller
                 'institution_distribution' => $institutionDistribution,
                 'active_schedules' => $formattedSchedules,
                 'recent_logs' => $recentLogs,
+                'active_leaves' => $activeLeaves,
+                'recent_notices' => $recentNotices,
             ],
         ]);
     }

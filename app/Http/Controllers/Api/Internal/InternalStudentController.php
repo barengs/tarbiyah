@@ -361,6 +361,20 @@ class InternalStudentController extends Controller
     }
 
     /**
+     * Hapus cache perizinan aktif dari SMPT agar dashboard & navbar Tarbiyah segera terbarui.
+     * POST /api/internal/leaves/sync
+     */
+    public function syncLeave(Request $request)
+    {
+        \Illuminate\Support\Facades\Cache::forget('smpt_active_leaves');
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Cache perizinan santri diperbarui.',
+        ]);
+    }
+
+    /**
      * Petakan status Tamjid ke enum students.status (Title Case) & student_classes.status (lowercase).
      *
      * @return array{0: string, 1: string}

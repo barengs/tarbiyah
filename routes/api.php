@@ -174,6 +174,7 @@ Route::prefix('master')->middleware(['autoprovision', 'auth:api'])->group(functi
     Route::delete('class-groups/{id}/students/{student_id}', [ClassGroupController::class, 'removeStudent']);
     Route::post('class-groups/{id}/promote-tahfidz', [ClassGroupController::class, 'promoteTahfidzLevel']);
     Route::post('class-groups/{id}/assign-subject', [ClassGroupController::class, 'assignSubject']);
+    Route::get('class-groups/{id}/export-excel', [ClassGroupController::class, 'exportStudentsExcel']);
     Route::apiResource('class-groups', ClassGroupController::class);
 });
 

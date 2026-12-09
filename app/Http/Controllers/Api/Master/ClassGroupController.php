@@ -13,6 +13,13 @@ use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Color;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class ClassGroupController extends Controller implements HasMiddleware
 {
@@ -549,6 +556,204 @@ class ClassGroupController extends Controller implements HasMiddleware
             return response()->json([
                 'status' => 'error',
                 'message' => 'Gagal menugaskan mata pelajaran',
+            ], 500);
+        }
+    }
+
+    /**
+     * Ekspor Daftar Siswa Rombel ke File Excel (.xlsx).
+     */
+    public function exportStudentsExcel(string $id)
+    {
+        try {
+            $group = ClassGroup::with([
+                'academicYear',
+                'program',
+                'educationalInstitution.program',
+                'education',
+                'educationClass',
+                'homeroomTeacher',
+                'studentClasses' => fn ($q) => $q->whereIn('status', ['Aktif', 'aktif'])->with('student'),
+            ])->find($id);
+
+            if (! $group) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Rombel tidak ditemukan',
+                ], 404);
+            }
+
+            $activeMemberships = $group->studentClasses
+                ->filter(fn ($sc) => $sc->student !== null)
+                ->sortBy(fn ($sc) => strtolower((string) ($sc->student?->name ?? '')))
+                ->values();
+
+            $spreadsheet = new Spreadsheet;
+            $spreadsheet->getProperties()
+                ->setCreator('Tarbiyah — Sistem Manajemen Pendidikan')
+                ->setTitle('Daftar Data Siswa Rombel '.$group->name)
+                ->setSubject('Ekspor Data Siswa Rombongan Belajar');
+
+            $sheet = $spreadsheet->getActiveSheet();
+            $sheet->setTitle('Daftar Siswa');
+
+            $institutionName = $group->educationalInstitution?->name ?: ($group->education?->name ?: '-');
+            $programName = $group->program?->name ?: ($group->educationalInstitution?->program?->name ?: '-');
+            $yearLabel = $group->academicYear?->year ? "Tahun Akademik {$group->academicYear->year} H" : '-';
+            $rombelLabel = $group->name.($group->code ? " ({$group->code})" : '');
+            $classLevelLabel = $group->educationClass?->name ?: '-';
+            $homeroomLabel = $group->homeroomTeacher?->name ?: '-';
+
+            // Header Judul & Info Rombel
+            $sheet->setCellValue('A1', 'DAFTAR DATA SISWA / SANTRI ROMBONGAN BELAJAR');
+            $sheet->mergeCells('A1:K1');
+            $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14)->setColor(new Color('093C30'));
+
+            $sheet->setCellValue('A2', "{$institutionName} • {$yearLabel}");
+            $sheet->mergeCells('A2:K2');
+            $sheet->getStyle('A2')->getFont()->setSize(10)->setBold(true)->setColor(new Color('334155'));
+
+            $sheet->setCellValue('A3', "Rombel: {$rombelLabel} | Tingkat: {$classLevelLabel} | Program: {$programName} | Wali Kelas: {$homeroomLabel} | Jumlah: {$activeMemberships->count()} Santri");
+            $sheet->mergeCells('A3:K3');
+            $sheet->getStyle('A3')->getFont()->setSize(9.5)->setColor(new Color('475569'));
+
+            $sheet->setCellValue('A4', 'Tanggal Ekspor: '.now()->translatedFormat('d F Y H:i'));
+            $sheet->mergeCells('A4:K4');
+            $sheet->getStyle('A4')->getFont()->setSize(9)->setItalic(true)->setColor(new Color('64748B'));
+
+            // Table Header
+            $headers = [
+                'No',
+                'NIS',
+                'NIK',
+                'Nama Lengkap',
+                'L/P',
+                'Tempat, Tanggal Lahir',
+                'Alamat Lengkap',
+                'Asrama / Kamar',
+                'Nama Orang Tua / Wali',
+                'No. HP / WhatsApp',
+                'Status',
+            ];
+            $colLetters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'];
+            $headerRow = 6;
+
+            foreach ($headers as $idx => $header) {
+                $sheet->setCellValue($colLetters[$idx].$headerRow, $header);
+            }
+
+            $sheet->getStyle("A{$headerRow}:K{$headerRow}")->applyFromArray([
+                'font' => [
+                    'bold' => true,
+                    'color' => ['rgb' => 'FFFFFF'],
+                    'size' => 10.5,
+                ],
+                'fill' => [
+                    'fillType' => Fill::FILL_SOLID,
+                    'startColor' => ['rgb' => '093C30'],
+                ],
+                'alignment' => [
+                    'horizontal' => Alignment::HORIZONTAL_CENTER,
+                    'vertical' => Alignment::VERTICAL_CENTER,
+                ],
+            ]);
+            $sheet->getRowDimension($headerRow)->setRowHeight(24);
+
+            $rowIdx = $headerRow + 1;
+            foreach ($activeMemberships as $i => $membership) {
+                $st = $membership->student;
+
+                $birthPlace = trim((string) ($st->born_in ?? ''));
+                $birthDate = '';
+                if (! empty($st->born_at)) {
+                    try {
+                        $birthDate = $st->born_at->translatedFormat('d F Y');
+                    } catch (\Throwable) {
+                        $birthDate = substr((string) $st->born_at, 0, 10);
+                    }
+                }
+                $ttl = trim(implode(', ', array_filter([$birthPlace, $birthDate]))) ?: '-';
+
+                $cleanAddress = preg_replace('/(\s*\/\s*-)+$/', '', trim((string) ($st->address ?? '')));
+                $addressParts = array_filter([
+                    $cleanAddress !== '' ? $cleanAddress : null,
+                    ! empty($st->village) ? 'Desa/Kel. '.$st->village : null,
+                    ! empty($st->district) ? 'Kec. '.$st->district : null,
+                    ! empty($st->postal_code) ? $st->postal_code : null,
+                ]);
+                $fullAddress = ! empty($addressParts) ? implode(', ', $addressParts) : '-';
+
+                if (! empty($st->hostel_name) && ! empty($st->room_name)) {
+                    $hostelRoom = "{$st->hostel_name} — {$st->room_name}";
+                } elseif (! empty($st->hostel_name)) {
+                    $hostelRoom = $st->hostel_name;
+                } elseif (! empty($st->room_name)) {
+                    $hostelRoom = $st->room_name;
+                } elseif (! empty($st->hostel_id)) {
+                    $hostelRoom = "Asrama #{$st->hostel_id}";
+                } else {
+                    $hostelRoom = $st->is_mukim ? 'Belum Ditentukan' : 'Non-Asrama';
+                }
+
+                $phone = $st->phone ?: ($st->parent_phone ?: '-');
+
+                $sheet->setCellValue('A'.$rowIdx, $i + 1);
+                $sheet->setCellValueExplicit('B'.$rowIdx, (string) ($st->nis ?? '-'), DataType::TYPE_STRING);
+                $sheet->setCellValueExplicit('C'.$rowIdx, (string) ($st->nik ?: '-'), DataType::TYPE_STRING);
+                $sheet->setCellValue('D'.$rowIdx, $st->name ?: '-');
+                $sheet->setCellValue('E'.$rowIdx, $st->gender ?: '-');
+                $sheet->setCellValue('F'.$rowIdx, $ttl);
+                $sheet->setCellValue('G'.$rowIdx, $fullAddress);
+                $sheet->setCellValue('H'.$rowIdx, $hostelRoom);
+                $sheet->setCellValue('I'.$rowIdx, $st->parent_name ?: '-');
+                $sheet->setCellValueExplicit('J'.$rowIdx, (string) $phone, DataType::TYPE_STRING);
+                $sheet->setCellValue('K'.$rowIdx, ucfirst((string) ($st->status ?: 'Aktif')));
+
+                $sheet->getStyle('A'.$rowIdx)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                $sheet->getStyle('E'.$rowIdx)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                $sheet->getStyle('K'.$rowIdx)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+
+                if ($rowIdx % 2 === 1) {
+                    $sheet->getStyle("A{$rowIdx}:K{$rowIdx}")->getFill()
+                        ->setFillType(Fill::FILL_SOLID)
+                        ->getStartColor()->setRGB('F8FAFC');
+                }
+
+                $rowIdx++;
+            }
+
+            $lastRow = max($headerRow, $rowIdx - 1);
+            $sheet->getStyle("A{$headerRow}:K{$lastRow}")->applyFromArray([
+                'borders' => [
+                    'allBorders' => [
+                        'borderStyle' => Border::BORDER_THIN,
+                        'color' => ['rgb' => 'CBD5E1'],
+                    ],
+                ],
+            ]);
+
+            foreach ($colLetters as $col) {
+                $sheet->getColumnDimension($col)->setAutoSize(true);
+            }
+
+            $safeName = preg_replace('/[^a-zA-Z0-9_-]+/', '_', (string) ($group->name ?: 'Rombel'));
+            $safeYear = preg_replace('/[^a-zA-Z0-9_-]+/', '_', (string) ($group->academicYear?->year ?? ''));
+            $filename = 'Data_Siswa_Rombel_'.$safeName.($safeYear !== '' ? "_{$safeYear}" : '').'.xlsx';
+
+            return response()->streamDownload(function () use ($spreadsheet) {
+                $writer = new Xlsx($spreadsheet);
+                $writer->save('php://output');
+            }, $filename, [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+                'Cache-Control' => 'max-age=0',
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Error exporting class group students to Excel: '.$e->getMessage());
+
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Gagal mengekspor Excel siswa rombel: '.$e->getMessage(),
             ], 500);
         }
     }

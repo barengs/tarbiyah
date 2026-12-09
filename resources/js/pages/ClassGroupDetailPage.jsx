@@ -37,6 +37,7 @@ import {
     GraduationCap,
     School,
     FileDown,
+    FileSpreadsheet,
     Search,
     Eye,
     Loader2,
@@ -54,6 +55,7 @@ export default function ClassGroupDetailPage() {
     const [activeTab, setActiveTab] = useState('santri'); // 'santri' | 'guru_mapel'
     const [studentSearch, setStudentSearch] = useState('');
     const [isExportingPdf, setIsExportingPdf] = useState(false);
+    const [isExportingExcel, setIsExportingExcel] = useState(false);
 
     // Modals
     const [editModalOpen, setEditModalOpen] = useState(false);
@@ -264,6 +266,63 @@ export default function ClassGroupDetailPage() {
         }
     };
 
+    const handleExportStudentsExcel = async () => {
+        if (!group) return;
+        if (activeStudentClasses.length === 0) {
+            toast.warning('Belum ada data siswa pada rombel ini untuk diekspor.');
+            return;
+        }
+
+        setIsExportingExcel(true);
+        try {
+            const token = localStorage.getItem('token');
+            const headers = {
+                Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/json',
+            };
+            if (token) headers.Authorization = `Bearer ${token}`;
+            if (selectedYearId) headers['X-Academic-Year-Id'] = String(selectedYearId);
+
+            const res = await fetch(`/api/master/class-groups/${group.id}/export-excel`, {
+                headers,
+            });
+
+            if (!res.ok) {
+                let errMsg = 'Gagal mengekspor data siswa rombel ke Excel';
+                try {
+                    const errJson = await res.json();
+                    if (errJson?.message) errMsg = errJson.message;
+                } catch {
+                    // abaikan bila bukan JSON
+                }
+                throw new Error(errMsg);
+            }
+
+            const blob = await res.blob();
+            const contentDisposition = res.headers.get('Content-Disposition') || '';
+            const filenameMatch = contentDisposition.match(/filename\*?=(?:UTF-8'')?["']?([^"';]+)["']?/i);
+
+            const safeName = (group.name || 'Rombel').replace(/[^a-zA-Z0-9_-]+/g, '_');
+            const safeYear = (group.academic_year?.year || '').replace(/[^a-zA-Z0-9_-]+/g, '_');
+            const fileName = filenameMatch?.[1] || `Data_Siswa_Rombel_${safeName}${safeYear ? `_${safeYear}` : ''}.xlsx`;
+
+            const downloadUrl = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = downloadUrl;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.URL.revokeObjectURL(downloadUrl);
+
+            toast.success('Data siswa rombel berhasil diekspor ke Excel');
+        } catch (err) {
+            console.error(err);
+            toast.error(err?.message || 'Gagal mengekspor Excel');
+        } finally {
+            setIsExportingExcel(false);
+        }
+    };
+
     if (isLoading) {
         return (
             <div className="space-y-6 animate-pulse max-w-7xl">
@@ -348,6 +407,19 @@ export default function ClassGroupDetailPage() {
                             <FileDown className="w-3.5 h-3.5" />
                         )}
                         {isExportingPdf ? 'Membuat PDF...' : 'Export Data Siswa (PDF)'}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleExportStudentsExcel}
+                        disabled={isExportingExcel}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-emerald-600 bg-white text-emerald-700 text-xs font-semibold hover:bg-emerald-50 transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
+                    >
+                        {isExportingExcel ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                            <FileSpreadsheet className="w-3.5 h-3.5" />
+                        )}
+                        {isExportingExcel ? 'Mengekspor...' : 'Export Excel'}
                     </button>
                     <button
                         type="button"

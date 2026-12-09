@@ -46,6 +46,27 @@ function formatHostelRoom(student, emptyLabel) {
     return emptyLabel;
 }
 
+function cleanAddressText(value) {
+    if (!value) return '';
+    return String(value)
+        .replace(/(\s*\/\s*-)+$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function formatFullAddress(student) {
+    const baseAddress = cleanAddressText(student?.address);
+    const parts = [
+        baseAddress,
+        student?.village ? `Desa/Kel. ${student.village}` : '',
+        student?.district ? `Kec. ${student.district}` : '',
+        student?.regency || '',
+        student?.postal_code || '',
+    ].filter(Boolean);
+
+    return parts.join(', ');
+}
+
 export default function StudentDetailPage() {
     const { id } = useParams();
     const navigate = useNavigate();
@@ -324,7 +345,7 @@ export default function StudentDetailPage() {
                                 </div>
                                 <div className="flex items-center gap-2.5 text-slate-600">
                                     <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                    <span className="font-medium truncate">{student.address || student.district || 'Alamat belum diisi'}</span>
+                                    <span className="font-medium truncate">{formatFullAddress(student) || 'Alamat belum diisi'}</span>
                                 </div>
                                 <div className="flex items-center gap-2.5 text-slate-600">
                                     <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -414,7 +435,7 @@ export default function StudentDetailPage() {
                                     <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 text-xs">
                                         <div className="sm:col-span-2">
                                             <dt className="text-slate-400 font-medium">Alamat Lengkap</dt>
-                                            <dd className="text-slate-800 font-semibold mt-0.5">{student.address || '-'}</dd>
+                                            <dd className="text-slate-800 font-semibold mt-0.5">{formatFullAddress(student) || '-'}</dd>
                                         </div>
                                         <div>
                                             <dt className="text-slate-400 font-medium">Desa / Kelurahan</dt>
@@ -425,12 +446,16 @@ export default function StudentDetailPage() {
                                             <dd className="text-slate-800 font-semibold mt-0.5">{student.district || '-'}</dd>
                                         </div>
                                         <div>
+                                            <dt className="text-slate-400 font-medium">Kabupaten / Kota</dt>
+                                            <dd className="text-slate-800 font-semibold mt-0.5">{student.regency || '-'}</dd>
+                                        </div>
+                                        <div>
                                             <dt className="text-slate-400 font-medium">Kode Pos</dt>
                                             <dd className="text-slate-800 font-semibold mt-0.5">{student.postal_code || '-'}</dd>
                                         </div>
                                         <div>
                                             <dt className="text-slate-400 font-medium">Nomor WhatsApp / HP Santri</dt>
-                                            <dd className="text-slate-800 font-semibold mt-0.5">{student.phone || '-'}</dd>
+                                            <dd className="text-slate-800 font-semibold mt-0.5">{student.phone || student.parent_phone || '-'}</dd>
                                         </div>
                                     </dl>
                                 </div>

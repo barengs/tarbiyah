@@ -1069,7 +1069,13 @@ class StudentController extends Controller implements HasMiddleware
                 }
 
                 $hostelData = $response->json('data');
-                if (is_array($hostelData) && (! empty($hostelData['hostel_name']) || ! empty($hostelData['room_name']))) {
+                if (is_array($hostelData) && (
+                    ! empty($hostelData['hostel_name'])
+                    || ! empty($hostelData['room_name'])
+                    || ! empty($hostelData['village'])
+                    || ! empty($hostelData['district'])
+                    || ! empty($hostelData['regency'])
+                )) {
                     Cache::put($cacheKey, $hostelData, now()->addMinutes(2));
                 }
             }
@@ -1082,9 +1088,18 @@ class StudentController extends Controller implements HasMiddleware
             $hostelName = $hostelData['hostel_name'] ?? null;
             $roomName = $hostelData['room_name'] ?? null;
 
+            $dirty = false;
+            $fillableFields = ['address', 'village_id', 'village', 'district', 'postal_code', 'last_education', 'phone'];
+            foreach ($fillableFields as $field) {
+                $incoming = $hostelData[$field] ?? null;
+                if (! empty($incoming) && $student->{$field} !== $incoming) {
+                    $student->{$field} = $incoming;
+                    $dirty = true;
+                }
+            }
+
             $hasNamedColumns = Schema::hasColumns('students', ['hostel_name', 'room_name']);
             if ($hasNamedColumns) {
-                $dirty = false;
                 if ((int) ($student->hostel_id ?? 0) !== (int) ($hostelId ?? 0)) {
                     $student->hostel_id = $hostelId;
                     $dirty = true;
@@ -1097,16 +1112,24 @@ class StudentController extends Controller implements HasMiddleware
                     $student->room_name = $roomName;
                     $dirty = true;
                 }
-                if ($dirty) {
-                    $student->saveQuietly();
-                }
             } else {
                 if ((int) ($student->hostel_id ?? 0) !== (int) ($hostelId ?? 0)) {
                     $student->hostel_id = $hostelId;
-                    $student->saveQuietly();
+                    $dirty = true;
                 }
+            }
+
+            if ($dirty) {
+                $student->saveQuietly();
+            }
+
+            if (! $hasNamedColumns) {
                 $student->setAttribute('hostel_name', $hostelName);
                 $student->setAttribute('room_name', $roomName);
+            }
+
+            if (! empty($hostelData['regency'])) {
+                $student->setAttribute('regency', $hostelData['regency']);
             }
         } catch (\Throwable $e) {
             Log::warning("Gagal refresh info asrama santri {$student->nis} dari Tamjid: " . $e->getMessage());

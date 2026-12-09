@@ -95,7 +95,7 @@ class ClassPromotionController extends Controller implements HasMiddleware
             'target_academic_year_id' => 'nullable|exists:academic_years,id',
             'students' => 'required|array|min:1',
             'students.*.student_id' => 'required|exists:students,id',
-            'students.*.action' => 'required|in:naik_kelas,tinggal_kelas,lulus',
+            'students.*.action' => 'required|in:naik_kelas,tinggal_kelas,lulus_jenjang,lulus',
             'students.*.note' => 'nullable|string',
         ]);
 
@@ -112,6 +112,7 @@ class ClassPromotionController extends Controller implements HasMiddleware
 
             $promotedCount = 0;
             $retainedCount = 0;
+            $graduatedLevelCount = 0;
             $graduatedCount = 0;
 
             foreach ($validated['students'] as $item) {
@@ -137,7 +138,7 @@ class ClassPromotionController extends Controller implements HasMiddleware
                     $currentMembership->update([
                         'status' => 'selesai',
                         'left_at' => today(),
-                        'note' => $note ?? "Selesai di {$sourceGroup->name}, naik ke {$targetGroup->name}",
+                        'note' => $note ?: "Selesai di {$sourceGroup->name}, naik ke {$targetGroup->name}",
                     ]);
 
                     // 2. Buat keanggotaan baru di rombel tujuan (update jika sudah ada record)
@@ -151,25 +152,53 @@ class ClassPromotionController extends Controller implements HasMiddleware
                             'educational_institution_id' => $targetGroup->educational_institution_id,
                             'joined_at' => today(),
                             'status' => 'aktif',
-                            'note' => $note ?? "Naik kelas dari {$sourceGroup->name}",
+                            'note' => $note ?: "Naik kelas dari {$sourceGroup->name}",
                         ]
                     );
 
                     $promotedCount++;
                 } elseif ($action === 'tinggal_kelas') {
                     $currentMembership->update([
-                        'note' => $note ?? "Tinggal kelas di {$sourceGroup->name}",
+                        'note' => $note ?: "Tinggal kelas di {$sourceGroup->name}",
                     ]);
                     $retainedCount++;
-                } elseif ($action === 'lulus') {
+                } elseif ($action === 'lulus_jenjang') {
+                    // Lulus jenjang (mis. III ULA): selesaikan rombel saat ini, santri tetap berstatus Aktif di pesantren
                     $currentMembership->update([
                         'status' => 'selesai',
                         'left_at' => today(),
-                        'note' => $note ?? "Lulus pendidikan dari {$sourceGroup->name}",
+                        'note' => $note ?: ($targetGroup
+                            ? "Lulus jenjang dari {$sourceGroup->name}, lanjut ke {$targetGroup->name}"
+                            : "Lulus jenjang dari {$sourceGroup->name}"),
+                    ]);
+
+                    if ($targetGroup) {
+                        StudentClass::updateOrCreate(
+                            [
+                                'student_id' => $studentId,
+                                'class_group_id' => $targetGroup->id,
+                            ],
+                            [
+                                'academic_year_id' => $targetAcademicYearId,
+                                'educational_institution_id' => $targetGroup->educational_institution_id,
+                                'joined_at' => today(),
+                                'status' => 'aktif',
+                                'note' => $note ?: "Lulus jenjang dari {$sourceGroup->name}, lanjut ke {$targetGroup->name}",
+                            ]
+                        );
+                    }
+
+                    $graduatedLevelCount++;
+                } elseif ($action === 'lulus') {
+                    // Lulus Akhir (Alumni): selesaikan rombel dan tandai status santri menjadi Lulus
+                    $currentMembership->update([
+                        'status' => 'selesai',
+                        'left_at' => today(),
+                        'note' => $note ?: "Lulus pendidikan (Alumni) dari {$sourceGroup->name}",
                     ]);
 
                     Student::where('id', $studentId)->update([
-                        'status' => 'lulus',
+                        'status' => 'Lulus',
                     ]);
 
                     $graduatedCount++;
@@ -180,10 +209,11 @@ class ClassPromotionController extends Controller implements HasMiddleware
 
             return response()->json([
                 'status' => 'success',
-                'message' => "Proses berhasil: {$promotedCount} naik kelas, {$retainedCount} tinggal kelas, {$graduatedCount} lulus.",
+                'message' => "Proses berhasil: {$promotedCount} naik kelas, {$graduatedLevelCount} lulus jenjang, {$graduatedCount} lulus (alumni), {$retainedCount} tinggal kelas.",
                 'data' => [
                     'promoted' => $promotedCount,
                     'retained' => $retainedCount,
+                    'graduated_level' => $graduatedLevelCount,
                     'graduated' => $graduatedCount,
                 ],
             ], 200);

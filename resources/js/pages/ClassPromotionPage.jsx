@@ -7,16 +7,15 @@ import {
     useBulkPromoteStudentsMutation,
 } from '../store/slices/classGroupApi';
 import { useGetInstitutionsQuery } from '../store/slices/institutionApi';
+import Tooltip from '../components/ui/Tooltip';
 import {
     TrendingUp,
     TrendingDown,
     Minus,
     ArrowRight,
     Users,
-    CheckCircle2,
-    AlertCircle,
-    RotateCcw,
     Award,
+    Info,
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 
@@ -54,7 +53,6 @@ export default function ClassPromotionPage() {
 
     const { data: allTargetGroupsData } = useGetClassGroupsQuery({
         ignore_year_filter: 1,
-        ...(instFilter && { educational_institution_id: instFilter }),
     });
     const allTargetGroups = allTargetGroupsData?.data || groups;
 
@@ -197,11 +195,14 @@ export default function ClassPromotionPage() {
             naik: selectedStudents.filter(
                 (c) => studentActions[c.student_id]?.action === 'naik_kelas'
             ).length,
-            tinggal: selectedStudents.filter(
-                (c) => studentActions[c.student_id]?.action === 'tinggal_kelas'
+            lulusJenjang: selectedStudents.filter(
+                (c) => studentActions[c.student_id]?.action === 'lulus_jenjang'
             ).length,
             lulus: selectedStudents.filter(
                 (c) => studentActions[c.student_id]?.action === 'lulus'
+            ).length,
+            tinggal: selectedStudents.filter(
+                (c) => studentActions[c.student_id]?.action === 'tinggal_kelas'
             ).length,
         };
     }, [selectedStudents, studentActions]);
@@ -255,14 +256,19 @@ export default function ClassPromotionPage() {
                     </p>
                 </div>
                 <div>
-                    <button
-                        type="button"
-                        onClick={() => navigate('/nilai')}
-                        className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold text-emerald-900 bg-amber-400/90 hover:bg-amber-400 rounded-xs shadow-2xs cursor-pointer"
+                    <Tooltip
+                        position="left"
+                        content="Buka halaman Nilai & e-Rapor untuk menginput nilai triwulan serta menuntaskan remidi mata pelajaran khusus sebelum kenaikan kelas."
                     >
-                        <Award className="w-4 h-4" />
-                        Input Nilai &amp; Remidi Triwulan
-                    </button>
+                        <button
+                            type="button"
+                            onClick={() => navigate('/nilai')}
+                            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold text-emerald-900 bg-amber-400/90 hover:bg-amber-400 rounded-xs shadow-2xs cursor-pointer"
+                        >
+                            <Award className="w-4 h-4" />
+                            Input Nilai &amp; Remidi Triwulan
+                        </button>
+                    </Tooltip>
                 </div>
             </div>
 
@@ -313,10 +319,14 @@ export default function ClassPromotionPage() {
                     </div>
 
                     <div>
-                        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center justify-between">
-                            <span>3. Rombel Tujuan (Target Naik Kelas) *</span>
-                            <span className="text-[10px] text-emerald-600 font-normal">
-                                Tingkat Selanjutnya
+                        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center justify-between gap-2">
+                            <span>
+                                3. Rombel Tujuan {counts.naik > 0 ? '*' : ''}
+                            </span>
+                            <span className="text-[10px] text-emerald-600 font-normal text-right">
+                                {counts.naik > 0
+                                    ? 'Wajib untuk Naik Kelas'
+                                    : 'Opsional (untuk lanjut ke jenjang berikutnya)'}
                             </span>
                         </label>
                         <select
@@ -328,7 +338,11 @@ export default function ClassPromotionPage() {
                             <option value="">-- Pilih Rombel Tujuan --</option>
                             {targetGroupOptions.map((g) => (
                                 <option key={g.id} value={g.id}>
-                                    {g.name} (Kapasitas: {g.capacity || 32})
+                                    {g.name}
+                                    {g.educational_institution
+                                        ? ` (${g.educational_institution.name})`
+                                        : ''}
+                                    {` — Kapasitas: ${g.capacity || 32}`}
                                 </option>
                             ))}
                         </select>
@@ -360,14 +374,14 @@ export default function ClassPromotionPage() {
 
                         {targetGroupId && (
                             <div className="flex items-center gap-2 font-semibold text-emerald-800">
-                                <span>Arah Kenaikan:</span>
+                                <span>Arah Kenaikan / Kelanjutan:</span>
                                 <span className="bg-white px-2 py-0.5 rounded border border-emerald-300 font-bold">
                                     {sourceGroupDetail.name}
                                 </span>
                                 <ArrowRight className="w-3.5 h-3.5" />
                                 <span className="bg-emerald-600 text-white px-2 py-0.5 rounded font-bold">
                                     {
-                                        groups.find(
+                                        allTargetGroups.find(
                                             (g) => String(g.id) === String(targetGroupId)
                                         )?.name
                                     }
@@ -410,55 +424,85 @@ export default function ClassPromotionPage() {
                     {/* Action Bar Atas */}
                     <div className="p-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
                         <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                            <span className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1">
                                 Aksi Massal:
+                                <Tooltip
+                                    position="right"
+                                    content="Panduan: Pilih 'Lulus Jenjang' jika santri lulus tingkat (misal III ULA) dan tetap aktif di pesantren/lanjut ke Wustha; pilih 'Lulus (Alumni)' jika santri telah tamat penuh dari pesantren."
+                                >
+                                    <Info className="w-3.5 h-3.5 text-slate-400 hover:text-slate-600 cursor-help" />
+                                </Tooltip>
                             </span>
-                            <button
-                                type="button"
-                                onClick={applyEvaluationRecommendations}
-                                className="px-2.5 py-1 text-xs font-bold rounded bg-[#0b57d0] text-white hover:bg-[#0842a0] transition cursor-pointer"
-                            >
-                                Sesuaikan Rekomendasi Nilai Triwulan
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setAllActions('naik_kelas')}
-                                className="px-2.5 py-1 text-xs font-semibold rounded bg-emerald-100/80 text-emerald-800 hover:bg-emerald-200 transition cursor-pointer"
-                            >
-                                Set Semua Naik Kelas
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setAllActions('lulus')}
-                                className="px-2.5 py-1 text-xs font-semibold rounded bg-indigo-100/80 text-indigo-800 hover:bg-indigo-200 transition cursor-pointer"
-                            >
-                                Set Semua Lulus
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setAllActions('tinggal_kelas')}
-                                className="px-2.5 py-1 text-xs font-semibold rounded bg-amber-100/80 text-amber-800 hover:bg-amber-200 transition cursor-pointer"
-                            >
-                                Set Semua Tinggal Kelas
-                            </button>
+                            <Tooltip content="Otomatis menyesuaikan keputusan tiap santri berdasarkan hasil evaluasi nilai akhir triwulan dan ketuntasan remidi mapel khusus.">
+                                <button
+                                    type="button"
+                                    onClick={applyEvaluationRecommendations}
+                                    className="px-2.5 py-1 text-xs font-bold rounded bg-[#0b57d0] text-white hover:bg-[#0842a0] transition cursor-pointer"
+                                >
+                                    Sesuaikan Rekomendasi Nilai Triwulan
+                                </button>
+                            </Tooltip>
+                            <Tooltip content="Set seluruh santri ke status Naik Kelas. Rombel Tujuan di panel atas wajib dipilih sebelum memproses.">
+                                <button
+                                    type="button"
+                                    onClick={() => setAllActions('naik_kelas')}
+                                    className="px-2.5 py-1 text-xs font-semibold rounded bg-emerald-100/80 text-emerald-800 hover:bg-emerald-200 transition cursor-pointer"
+                                >
+                                    Set Semua Naik Kelas
+                                </button>
+                            </Tooltip>
+                            <Tooltip content="Set seluruh santri ke Lulus Jenjang (misal III ULA selesai, status santri tetap Aktif). Rombel Tujuan boleh dikosongkan atau diisi rombel jenjang berikutnya (mis. I Wustha).">
+                                <button
+                                    type="button"
+                                    onClick={() => setAllActions('lulus_jenjang')}
+                                    className="px-2.5 py-1 text-xs font-semibold rounded bg-sky-100/80 text-sky-800 hover:bg-sky-200 transition cursor-pointer"
+                                >
+                                    Set Semua Lulus Jenjang
+                                </button>
+                            </Tooltip>
+                            <Tooltip content="Set seluruh santri ke Lulus Pendidikan (Alumni). Rombel asal ditutup sebagai selesai dan status master santri berubah menjadi Lulus.">
+                                <button
+                                    type="button"
+                                    onClick={() => setAllActions('lulus')}
+                                    className="px-2.5 py-1 text-xs font-semibold rounded bg-indigo-100/80 text-indigo-800 hover:bg-indigo-200 transition cursor-pointer"
+                                >
+                                    Set Semua Lulus (Alumni)
+                                </button>
+                            </Tooltip>
+                            <Tooltip content="Set seluruh santri tetap bertahan di rombel asal saat ini (belum naik kelas atau menunda ketuntasan remidi).">
+                                <button
+                                    type="button"
+                                    onClick={() => setAllActions('tinggal_kelas')}
+                                    className="px-2.5 py-1 text-xs font-semibold rounded bg-amber-100/80 text-amber-800 hover:bg-amber-200 transition cursor-pointer"
+                                >
+                                    Set Semua Tinggal Kelas
+                                </button>
+                            </Tooltip>
                         </div>
 
                         <div className="flex items-center gap-2">
-                            <button
-                                type="button"
-                                onClick={() => toggleSelectAll(true)}
-                                className="text-xs text-slate-600 hover:text-slate-900 font-medium underline cursor-pointer"
-                            >
-                                Pilih Semua
-                            </button>
+                            <Tooltip content="Centang seluruh santri pada tabel agar ikut diproses saat tombol eksekusi ditekan.">
+                                <button
+                                    type="button"
+                                    onClick={() => toggleSelectAll(true)}
+                                    className="text-xs text-slate-600 hover:text-slate-900 font-medium underline cursor-pointer"
+                                >
+                                    Pilih Semua
+                                </button>
+                            </Tooltip>
                             <span className="text-slate-300">|</span>
-                            <button
-                                type="button"
-                                onClick={() => toggleSelectAll(false)}
-                                className="text-xs text-slate-600 hover:text-slate-900 font-medium underline cursor-pointer"
+                            <Tooltip
+                                position="left"
+                                content="Hapus semua centang agar Anda bisa memilih santri tertentu saja secara manual."
                             >
-                                Batal Pilih
-                            </button>
+                                <button
+                                    type="button"
+                                    onClick={() => toggleSelectAll(false)}
+                                    className="text-xs text-slate-600 hover:text-slate-900 font-medium underline cursor-pointer"
+                                >
+                                    Batal Pilih
+                                </button>
+                            </Tooltip>
                         </div>
                     </div>
 
@@ -607,13 +651,15 @@ export default function ClassPromotionPage() {
                                                     {badge.label}
                                                 </span>
                                                 {ev?.promotion_status === 'remidi_khusus' && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => navigate('/nilai')}
-                                                        className="mt-1 block mx-auto text-[10px] font-bold text-rose-700 underline hover:text-rose-900 cursor-pointer"
-                                                    >
-                                                        Selesaikan Remidi Khusus &rarr;
-                                                    </button>
+                                                    <Tooltip content="Santri belum tuntas mata pelajaran khusus. Klik untuk membuka halaman input nilai & remidi.">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => navigate('/nilai')}
+                                                            className="mt-1 block mx-auto text-[10px] font-bold text-rose-700 underline hover:text-rose-900 cursor-pointer"
+                                                        >
+                                                            Selesaikan Remidi Khusus &rarr;
+                                                        </button>
+                                                    </Tooltip>
                                                 )}
                                             </td>
                                             <td className="p-3">
@@ -630,18 +676,25 @@ export default function ClassPromotionPage() {
                                                     className={`w-full px-2.5 py-1.5 rounded-md border text-xs font-semibold focus:ring-2 focus:ring-emerald-500 ${
                                                         actionState.action === 'naik_kelas'
                                                             ? 'border-emerald-300 bg-emerald-50/60 text-emerald-800'
-                                                            : actionState.action === 'lulus'
-                                                              ? 'border-indigo-300 bg-indigo-50/60 text-indigo-800'
-                                                              : 'border-amber-300 bg-amber-50/60 text-amber-800'
+                                                            : actionState.action === 'lulus_jenjang'
+                                                              ? 'border-sky-300 bg-sky-50/60 text-sky-800'
+                                                              : actionState.action === 'lulus'
+                                                                ? 'border-indigo-300 bg-indigo-50/60 text-indigo-800'
+                                                                : 'border-amber-300 bg-amber-50/60 text-amber-800'
                                                     }`}
                                                 >
                                                     <option value="naik_kelas">
                                                         Naik Kelas (ke Tujuan)
                                                     </option>
+                                                    <option value="lulus_jenjang">
+                                                        Lulus Jenjang (Tetap Aktif)
+                                                    </option>
+                                                    <option value="lulus">
+                                                        Lulus Akhir (Alumni)
+                                                    </option>
                                                     <option value="tinggal_kelas">
                                                         Tinggal Kelas / Tunda Remidi
                                                     </option>
-                                                    <option value="lulus">Lulus Jenjang</option>
                                                 </select>
                                             </td>
                                             <td className="p-3">
@@ -669,7 +722,7 @@ export default function ClassPromotionPage() {
 
                     {/* Bottom Submit Bar */}
                     <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="flex items-center gap-3 text-xs">
+                        <div className="flex flex-wrap items-center gap-3 text-xs">
                             <span className="font-bold text-slate-800">
                                 Total Terpilih: {selectedStudents.length} Santri
                             </span>
@@ -678,8 +731,12 @@ export default function ClassPromotionPage() {
                                 {counts.naik} Naik Kelas
                             </span>
                             <span className="text-slate-300">|</span>
+                            <span className="text-sky-700 font-semibold">
+                                {counts.lulusJenjang} Lulus Jenjang
+                            </span>
+                            <span className="text-slate-300">|</span>
                             <span className="text-indigo-700 font-semibold">
-                                {counts.lulus} Lulus
+                                {counts.lulus} Lulus (Alumni)
                             </span>
                             <span className="text-slate-300">|</span>
                             <span className="text-amber-700 font-semibold">
@@ -688,15 +745,26 @@ export default function ClassPromotionPage() {
                         </div>
 
                         <div>
-                            <button
-                                type="button"
-                                disabled={selectedStudents.length === 0 || isPromoting}
-                                onClick={() => setConfirmModalOpen(true)}
-                                className="px-5 py-2.5 bg-[#0b57d0] text-white font-bold text-sm rounded-lg hover:bg-[#0842a0] disabled:opacity-50 transition shadow-sm flex items-center gap-2 cursor-pointer"
+                            <Tooltip
+                                position="left"
+                                content={
+                                    selectedStudents.length === 0
+                                        ? 'Centang minimal 1 santri pada tabel untuk melanjutkan proses.'
+                                        : counts.naik > 0 && !targetGroupId
+                                          ? 'Perhatian: Ada santri berstatus Naik Kelas. Pilih Rombel Tujuan terlebih dahulu atau ubah keputusan menjadi Lulus Jenjang / Lulus Alumni.'
+                                          : 'Tinjau ringkasan dan konfirmasi eksekusi kenaikan kelas atau kelulusan untuk santri yang dicentang.'
+                                }
                             >
-                                <TrendingUp className="w-4 h-4" />
-                                Proses Kenaikan Kelas ({selectedStudents.length})
-                            </button>
+                                <button
+                                    type="button"
+                                    disabled={selectedStudents.length === 0 || isPromoting}
+                                    onClick={() => setConfirmModalOpen(true)}
+                                    className="px-5 py-2.5 bg-[#0b57d0] text-white font-bold text-sm rounded-lg hover:bg-[#0842a0] disabled:opacity-50 transition shadow-sm flex items-center gap-2 cursor-pointer"
+                                >
+                                    <TrendingUp className="w-4 h-4" />
+                                    Proses Kenaikan / Kelulusan ({selectedStudents.length})
+                                </button>
+                            </Tooltip>
                         </div>
                     </div>
                 </div>
@@ -712,7 +780,7 @@ export default function ClassPromotionPage() {
                             </div>
                             <div>
                                 <h3 className="font-bold text-slate-900 text-base">
-                                    Konfirmasi Kenaikan Kelas
+                                    Konfirmasi Kenaikan &amp; Kelulusan
                                 </h3>
                                 <p className="text-xs text-slate-500">
                                     Periksa ringkasan sebelum menyimpan mutasi rombel akhir
@@ -728,15 +796,15 @@ export default function ClassPromotionPage() {
                                     {sourceGroupDetail?.name}
                                 </span>
                             </div>
-                            {counts.naik > 0 && (
+                            {(counts.naik > 0 || (counts.lulusJenjang > 0 && targetGroupId)) && (
                                 <div className="flex justify-between">
                                     <span className="text-slate-500">Rombel Tujuan:</span>
                                     <span className="font-bold text-emerald-700">
-                                        {
-                                            groups.find(
-                                                (g) => String(g.id) === String(targetGroupId)
-                                            )?.name
-                                        }
+                                        {targetGroupId
+                                            ? allTargetGroups.find(
+                                                  (g) => String(g.id) === String(targetGroupId)
+                                              )?.name || '-'
+                                            : 'Belum dipilih'}
                                     </span>
                                 </div>
                             )}
@@ -744,32 +812,36 @@ export default function ClassPromotionPage() {
                                 <span>Total Santri:</span>
                                 <span>{selectedStudents.length} Santri</span>
                             </div>
-                            <div className="flex justify-between text-slate-600">
+                            <div className="flex justify-between gap-2 text-slate-600">
                                 <span>Rincian:</span>
-                                <span>
-                                    {counts.naik} Naik, {counts.tinggal} Tinggal, {counts.lulus}{' '}
-                                    Lulus
+                                <span className="text-right">
+                                    {counts.naik} Naik, {counts.lulusJenjang} Lulus Jenjang,{' '}
+                                    {counts.lulus} Alumni, {counts.tinggal} Tinggal
                                 </span>
                             </div>
                         </div>
 
                         <div className="flex justify-end gap-3 pt-2">
-                            <button
-                                type="button"
-                                onClick={() => setConfirmModalOpen(false)}
-                                disabled={isPromoting}
-                                className="px-4 py-2 text-xs font-semibold text-slate-600 border border-slate-300 rounded-md hover:bg-slate-50"
-                            >
-                                Batal
-                            </button>
-                            <button
-                                type="button"
-                                onClick={handleExecutePromotion}
-                                disabled={isPromoting}
-                                className="px-4 py-2 text-xs font-bold text-white bg-[#0b57d0] rounded-md hover:bg-[#0842a0] disabled:opacity-50"
-                            >
-                                {isPromoting ? 'Memproses...' : 'Ya, Eksekusi Kenaikan'}
-                            </button>
+                            <Tooltip content="Tutup konfirmasi dan kembali mengedit pilihan santri di tabel.">
+                                <button
+                                    type="button"
+                                    onClick={() => setConfirmModalOpen(false)}
+                                    disabled={isPromoting}
+                                    className="px-4 py-2 text-xs font-semibold text-slate-600 border border-slate-300 rounded-md hover:bg-slate-50 cursor-pointer"
+                                >
+                                    Batal
+                                </button>
+                            </Tooltip>
+                            <Tooltip content="Simpan keputusan secara permanen ke database akademik.">
+                                <button
+                                    type="button"
+                                    onClick={handleExecutePromotion}
+                                    disabled={isPromoting}
+                                    className="px-4 py-2 text-xs font-bold text-white bg-[#0b57d0] rounded-md hover:bg-[#0842a0] disabled:opacity-50 cursor-pointer"
+                                >
+                                    {isPromoting ? 'Memproses...' : 'Ya, Eksekusi Proses'}
+                                </button>
+                            </Tooltip>
                         </div>
                     </div>
                 </div>

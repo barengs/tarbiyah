@@ -1,5 +1,11 @@
 import jsPDFImport, { jsPDF as jsPDFNamed } from 'jspdf';
 import autoTableImport, { autoTable as autoTableNamed } from 'jspdf-autotable';
+import {
+    preloadInstitutionAssets,
+    drawInstitutionKop,
+    drawSignatureAndStampOverlay,
+    extractInstitutionFromGroup,
+} from './pdfInstitutionAssets';
 
 const jsPDF = jsPDFNamed || jsPDFImport;
 const autoTable = autoTableNamed || autoTableImport;
@@ -56,41 +62,12 @@ export function formatStudentAddress(student) {
 }
 
 /**
- * Gambar Kop Surat Resmi Pesantren
- */
-function drawKopPesantren(doc, pageWidth, startY = 26) {
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(12);
-    doc.setTextColor(9, 60, 48); // Emerald #093c30
-    doc.text('PONDOK PESANTREN MIFTAHUL ULUM PANYEPPEN', pageWidth / 2, startY, { align: 'center' });
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10);
-    doc.setTextColor(30, 41, 59);
-    doc.text("BAGIAN PENDIDIKAN DAN PENGAJARAN (TARBIYAH WA TA'LIM)", pageWidth / 2, startY + 14, { align: 'center' });
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.setTextColor(100, 116, 139);
-    doc.text('Jl. Raya Panyeppen, Potoan Daya, Palengaan, Pamekasan, Jawa Timur 69362 | Website: panyeppen.id', pageWidth / 2, startY + 26, { align: 'center' });
-
-    const lineY = startY + 34;
-    doc.setDrawColor(9, 60, 48);
-    doc.setLineWidth(1.8);
-    doc.line(36, lineY, pageWidth - 36, lineY);
-
-    doc.setDrawColor(148, 163, 184);
-    doc.setLineWidth(0.6);
-    doc.line(36, lineY + 3, pageWidth - 36, lineY + 3);
-
-    return lineY + 16;
-}
-
-/**
  * Generate PDF Daftar Data Siswa per Rombel
+ * Menggunakan Kop Surat, Tanda Tangan Kepala Sekolah, dan Stempel dari pengaturan Jenjang Pendidikan.
  * Kolom: No, NIS, Nama Lengkap, Tempat & Tanggal Lahir, Alamat, Nama Orang Tua
  */
-export function generateClassGroupStudentsPdf({ group, studentClasses = [] }) {
+export async function generateClassGroupStudentsPdf({ group, studentClasses = [] }) {
+    const assetStore = await preloadInstitutionAssets(group);
     const doc = new jsPDF({
         orientation: 'landscape',
         unit: 'pt',
@@ -101,7 +78,14 @@ export function generateClassGroupStudentsPdf({ group, studentClasses = [] }) {
     const pageHeight = doc.internal.pageSize.getHeight();
     const marginX = 36;
 
-    let cursorY = drawKopPesantren(doc, pageWidth, 26);
+    let cursorY = drawInstitutionKop(doc, pageWidth, {
+        group,
+        assetStore,
+        startY: 20,
+        marginX,
+        maxHeight: 68,
+    });
+    cursorY += 6;
 
     // Judul Dokumen
     doc.setFont('helvetica', 'bold');
@@ -240,12 +224,17 @@ export function generateClassGroupStudentsPdf({ group, studentClasses = [] }) {
         },
     });
 
-    // Blok Tanda Tangan di akhir tabel
-    let finalY = (doc.lastAutoTable?.finalY || boxY + boxHeight + 60) + 26;
-    if (finalY + 80 > pageHeight - 36) {
+    // Blok Tanda Tangan di akhir tabel (Kepala Lembaga + Stempel & Wali Kelas)
+    let finalY = (doc.lastAutoTable?.finalY || boxY + boxHeight + 60) + 22;
+    if (finalY + 95 > pageHeight - 36) {
         doc.addPage();
         finalY = 48;
     }
+
+    const inst = extractInstitutionFromGroup(group);
+    const assets = assetStore?.getForGroup(group);
+    const leftCenterX = marginX + 115;
+    const rightCenterX = pageWidth - marginX - 115;
 
     const todayLabel = new Date().toLocaleDateString('id-ID', {
         day: 'numeric',
@@ -253,16 +242,45 @@ export function generateClassGroupStudentsPdf({ group, studentClasses = [] }) {
         year: 'numeric',
     });
 
-    const sigRightX = pageWidth - marginX - 180;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(51, 65, 85);
-    doc.text(`Pamekasan, ${todayLabel}`, sigRightX, finalY);
-    doc.text('Wali Kelas,', sigRightX, finalY + 13);
+    doc.text(`Pamekasan, ${todayLabel}`, rightCenterX, finalY, { align: 'center' });
+
+    const sigHeaderY = finalY + 13;
+    doc.text('Mengetahui,', leftCenterX, sigHeaderY, { align: 'center' });
+    doc.setFont('helvetica', 'bold');
+    doc.text(`Kepala ${inst?.name || 'Madrasah'}`, leftCenterX, sigHeaderY + 11, { align: 'center' });
+
+    doc.setFont('helvetica', 'normal');
+    doc.text('Wali Kelas,', rightCenterX, sigHeaderY, { align: 'center' });
+    doc.setFont('helvetica', 'bold');
+    doc.text(group?.name || '-', rightCenterX, sigHeaderY + 11, { align: 'center' });
+
+    const areaTopY = sigHeaderY + 15;
+    const areaHeight = 42;
+
+    drawSignatureAndStampOverlay(doc, {
+        centerX: leftCenterX,
+        areaTopY,
+        areaHeight,
+        signatureImg: assets?.signature,
+        stampImg: assets?.stamp,
+        personName: inst?.headmaster_name || '',
+        personNip: inst?.headmaster_nip || '',
+        fontSize: 8.5,
+        nipFontSize: 7.5,
+    });
 
     doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
     doc.setTextColor(15, 23, 42);
-    doc.text(homeroomName !== '-' ? homeroomName : '( ........................................ )', sigRightX, finalY + 58);
+    doc.text(
+        homeroomName !== '-' ? homeroomName : '( ........................................ )',
+        rightCenterX,
+        areaTopY + areaHeight + 8,
+        { align: 'center' }
+    );
 
     return doc;
 }

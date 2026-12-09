@@ -238,7 +238,7 @@ export default function ClassGroupDetailPage() {
         }
     };
 
-    const handleExportStudentsPdf = () => {
+    const handleExportStudentsPdf = async () => {
         if (!group) return;
         if (activeStudentClasses.length === 0) {
             toast.warning('Belum ada data siswa pada rombel ini untuk diekspor.');
@@ -246,24 +246,22 @@ export default function ClassGroupDetailPage() {
         }
 
         setIsExportingPdf(true);
-        setTimeout(() => {
-            try {
-                const doc = generateClassGroupStudentsPdf({
-                    group,
-                    studentClasses: activeStudentClasses,
-                });
-                const safeName = (group.name || 'Rombel').replace(/[^a-zA-Z0-9]+/g, '_');
-                const safeYear = (group.academic_year?.year || '').replace(/[^a-zA-Z0-9]+/g, '_');
-                const fileName = `Data_Siswa_Rombel_${safeName}${safeYear ? `_${safeYear}` : ''}.pdf`;
-                doc.save(fileName);
-                toast.success('Data siswa rombel berhasil diekspor ke PDF');
-            } catch (err) {
-                console.error(err);
-                toast.error('Gagal mengekspor PDF: ' + (err?.message || 'Terjadi kesalahan'));
-            } finally {
-                setIsExportingPdf(false);
-            }
-        }, 100);
+        try {
+            const doc = await generateClassGroupStudentsPdf({
+                group,
+                studentClasses: activeStudentClasses,
+            });
+            const safeName = (group.name || 'Rombel').replace(/[^a-zA-Z0-9]+/g, '_');
+            const safeYear = (group.academic_year?.year || '').replace(/[^a-zA-Z0-9]+/g, '_');
+            const fileName = `Data_Siswa_Rombel_${safeName}${safeYear ? `_${safeYear}` : ''}.pdf`;
+            doc.save(fileName);
+            toast.success('Data siswa rombel berhasil diekspor ke PDF');
+        } catch (err) {
+            console.error(err);
+            toast.error('Gagal mengekspor PDF: ' + (err?.message || 'Terjadi kesalahan'));
+        } finally {
+            setIsExportingPdf(false);
+        }
     };
 
     if (isLoading) {

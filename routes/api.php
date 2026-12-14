@@ -70,6 +70,7 @@ Route::prefix('internal')->middleware('internal.key')->group(function () {
     Route::post('students/sync-bulk', [InternalStudentController::class, 'bulkSync']);
     Route::post('students/current-classes', [InternalStudentController::class, 'getCurrentClasses']);
     Route::get('students/{nis}/education-history', [InternalStudentController::class, 'getEducationHistory']);
+    Route::get('students/{nis}/presences', [InternalStudentController::class, 'getPresences']);
     Route::get('academic-quarters', [InternalStudentController::class, 'getAcademicQuarters']);
     Route::post('academic-years/sync', [InternalStudentController::class, 'syncAcademicYears']);
     Route::post('leaves/sync', [InternalStudentController::class, 'syncLeave']);

@@ -7,6 +7,7 @@ use App\Models\AcademicQuarter;
 use App\Models\ReportCard;
 use App\Models\Student;
 use App\Models\StudentClass;
+use App\Models\StudentPresence;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -416,6 +417,92 @@ class InternalStudentController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Cache perizinan santri diperbarui.',
+        ]);
+    }
+
+    /**
+     * Endpoint untuk mengambil riwayat presensi KBM santri berdasarkan NIS.
+     * Dipanggil oleh Tamjid backend melalui Service-to-Service (X-Internal-Key).
+     */
+    public function getPresences(Request $request, string $nis)
+    {
+        $student = Student::where('nis', $nis)->first();
+
+        if (! $student) {
+            return response()->json([
+                'status' => 'error',
+                'message' => "Santri dengan NIS {$nis} belum terdaftar di sistem Tarbiyah.",
+                'data' => null,
+            ], 404);
+        }
+
+        $perPage = min(max((int) $request->query('per_page', 50), 1), 200);
+
+        $baseQuery = StudentPresence::query()
+            ->join('teaching_journals', 'teaching_journals.id', '=', 'student_presences.teaching_journal_id')
+            ->whereNull('teaching_journals.deleted_at')
+            ->where('student_presences.student_id', $student->id);
+
+        $statusCounts = (clone $baseQuery)
+            ->selectRaw('LOWER(student_presences.status) as status_key, COUNT(*) as total')
+            ->groupByRaw('LOWER(student_presences.status)')
+            ->pluck('total', 'status_key');
+
+        $hadir = (int) ($statusCounts['hadir'] ?? 0);
+        $izin = (int) ($statusCounts['izin'] ?? 0);
+        $sakit = (int) ($statusCounts['sakit'] ?? 0);
+        $alpa = (int) (($statusCounts['alpa'] ?? 0) + ($statusCounts['alpha'] ?? 0));
+        $total = $hadir + $izin + $sakit + $alpa;
+
+        $records = (clone $baseQuery)
+            ->select('student_presences.*')
+            ->with([
+                'teachingJournal.academicYear',
+                'teachingJournal.classGroup.educationalInstitution',
+                'teachingJournal.classGroup.classroom',
+                'teachingJournal.study',
+                'teachingJournal.teacher',
+            ])
+            ->orderByDesc('teaching_journals.date')
+            ->orderByDesc('teaching_journals.start_time')
+            ->orderByDesc('student_presences.id')
+            ->limit($perPage)
+            ->get();
+
+        $presences = $records->map(function (StudentPresence $presence) {
+            $journal = $presence->teachingJournal;
+            $classGroup = $journal?->classGroup;
+
+            return [
+                'id' => $presence->id,
+                'date' => $journal?->date?->format('Y-m-d') ?? $presence->created_at?->format('Y-m-d') ?? '',
+                'status' => strtolower((string) $presence->status),
+                'notes' => $presence->notes,
+                'study_name' => $journal?->study?->name,
+                'teacher_name' => $journal?->teacher?->name,
+                'class_group_name' => $classGroup?->name,
+                'classroom_name' => $classGroup?->classroom?->name,
+                'institution_name' => $classGroup?->educationalInstitution?->institution_name,
+                'academic_year' => $journal?->academicYear?->year,
+                'topic' => $journal?->topic,
+                'start_time' => $journal?->start_time,
+                'end_time' => $journal?->end_time,
+            ];
+        })->values();
+
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                'nis' => $student->nis,
+                'summary' => [
+                    'total' => $total,
+                    'hadir' => $hadir,
+                    'izin' => $izin,
+                    'sakit' => $sakit,
+                    'alpa' => $alpa,
+                ],
+                'presences' => $presences,
+            ],
         ]);
     }
 
